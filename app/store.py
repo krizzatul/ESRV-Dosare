@@ -13,6 +13,7 @@ import sqlite3
 import threading
 import time
 import zlib
+from contextlib import contextmanager
 from datetime import date, datetime, timedelta
 
 from .config import CONFIG, COPII_DIR, DB_FILE
@@ -34,15 +35,22 @@ class Conflict(StoreError):
 
 
 # ============================================================ baza de date
-def _db() -> sqlite3.Connection:
+@contextmanager
+def _db():
+    """O conexiune pentru o operație: confirmă la final (sau anulează la eroare) și se închide. Pe Windows, o conexiune
+    lăsată deschisă ține fișierul blocat (restaurarea din Server Manager nu l-ar mai putea înlocui)."""
     DB_FILE.parent.mkdir(parents=True, exist_ok=True)
     c = sqlite3.connect(DB_FILE, timeout=30)
-    c.execute("PRAGMA journal_mode=WAL")
-    c.execute("PRAGMA synchronous=FULL")
-    c.execute("""CREATE TABLE IF NOT EXISTS revizii (
-        id INTEGER PRIMARY KEY AUTOINCREMENT, ts TEXT NOT NULL, user TEXT NOT NULL, nota TEXT NOT NULL DEFAULT '',
-        schimbari TEXT NOT NULL DEFAULT '', size INTEGER NOT NULL, data BLOB NOT NULL)""")
-    return c
+    try:
+        c.execute("PRAGMA journal_mode=WAL")
+        c.execute("PRAGMA synchronous=FULL")
+        c.execute("""CREATE TABLE IF NOT EXISTS revizii (
+            id INTEGER PRIMARY KEY AUTOINCREMENT, ts TEXT NOT NULL, user TEXT NOT NULL, nota TEXT NOT NULL DEFAULT '',
+            schimbari TEXT NOT NULL DEFAULT '', size INTEGER NOT NULL, data BLOB NOT NULL)""")
+        with c:
+            yield c
+    finally:
+        c.close()
 
 
 def _pack(state: dict) -> bytes:
