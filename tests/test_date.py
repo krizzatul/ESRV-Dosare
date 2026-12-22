@@ -8,8 +8,8 @@ import pytest
 from app import store
 from app.config import COPII_DIR
 
-D1 = {"id": "d1", "client": "Barzoi Catalin", "nr": "56612", "stare": "lucru"}
-D2 = {"id": "d2", "client": "Draghici Lucian", "nr": "55135", "stare": "lucru"}
+D1 = {"id": "d1", "client": "Popescu Ion", "nr": "56612", "stare": "lucru"}
+D2 = {"id": "d2", "client": "Ionescu Maria", "nr": "55135", "stare": "lucru"}
 
 
 def doc(dosare=None, **extra):
@@ -26,7 +26,7 @@ def test_salvare_si_citire(db):
     assert db.current() == (0, {})
     r = db.save(0, doc(), "ana")
     assert r["rev"] == 1 and not r["merged"] and "dosare OCPI +2" in r["schimbari"]
-    assert db.current()[1]["dosare"][0]["client"] == "Barzoi Catalin"
+    assert db.current()[1]["dosare"][0]["client"] == "Popescu Ion"
     assert db.save(1, doc(), "ana")["rev"] == 1          # nimic schimbat: nicio versiune nouă
 
 
@@ -35,7 +35,7 @@ def test_salvari_simultane_se_combina(db):
     # Ana schimbă d1 și adaugă d3; între timp Șeful a schimbat d2 și a șters nimic
     a = doc()
     a["dosare"][0]["stare"] = "final"
-    a["dosare"].append({"id": "d3", "client": "Popa Cosmin"})
+    a["dosare"].append({"id": "d3", "client": "Georgescu Dan"})
     b = doc()
     b["dosare"][1]["nota"] = "referat"
     db.save(base, b, "sef")
