@@ -1,0 +1,267 @@
+// eSurvey Dosare — contul meu, 2FA, istoricul versiunilor și administrarea (conturi, jurnal, import).
+(function () {
+  "use strict";
+  var $ = function (s, el) { return (el || document).querySelector(s); };
+  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+  function api(p, o) { return window.DOSARE.api(p, o); }
+  function post(p, body) { return api(p, { method: "POST", body: JSON.stringify(body || {}) }); }
+  function when(ts) { return ts ? new Date(ts).toLocaleString("ro-RO", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "—"; }
+  var me = null;
+
+  function toast(text, bad) {
+    var t = document.createElement("div");
+    t.className = "dtoast" + (bad ? " bad" : "");
+    t.textContent = text;
+    document.body.appendChild(t);
+    setTimeout(function () { t.remove(); }, bad ? 7000 : 3500);
+  }
+
+  function modal(title, body, buttons, cls, sticky) {
+    var bg = document.createElement("div");
+    bg.className = "dmodal-bg";
+    bg.innerHTML = '<div class="dmodal ' + (cls || "") + '" role="dialog" aria-modal="true"><h3>' + esc(title) + '</h3><div class="mb">' + body +
+      '</div><div class="buttons">' + buttons + "</div></div>";
+    if (!sticky) {
+      bg.addEventListener("mousedown", function (e) { if (e.target === bg) bg.remove(); });
+      bg.addEventListener("keydown", function (e) { if (e.key === "Escape") bg.remove(); });
+    }
+    document.body.appendChild(bg);
+    return bg;
+  }
+
+  // Confirmare pentru acțiunile importante: cu 2FA oprit în birou ajunge un clic, altfel codul de pe telefon.
+  function askCode(text) {
+    return new Promise(function (res) {
+      var need = !me || me.twofa !== false;
+      var m = modal(need ? "Confirmă cu codul 2FA" : "Confirmare", '<p style="margin-top:0">' + text + "</p>" +
+        (need ? '<label class="frow">Codul tău 2FA<input id="cc" inputmode="numeric" maxlength="7" autocomplete="one-time-code"></label>' : ""),
+        '<button type="button" data-x="no">Anulează</button><button type="button" class="primary" data-x="yes">Confirmă</button>');
+      var inp = $("#cc", m);
+      if (inp) inp.focus();
+      function done(ok) { var v = inp ? inp.value.trim() : ""; m.remove(); res(ok ? v : null); }
+      if (inp) inp.addEventListener("keydown", function (e) { if (e.key === "Enter") done(true); });
+      m.addEventListener("click", function (e) { var x = e.target.dataset.x; if (x) done(x === "yes"); });
+    });
+  }
+
+  // ---------------------------------------------------------------- 2FA
+  function setup2fa(forced, creds) {
+    post("/api/me/2fa/begin", creds || {}).then(function (r) {
+      var m = modal(forced ? "Activează autentificarea în doi pași" : "Autentificare în doi pași",
+        (forced ? '<p class="dnote">Pentru administratori, 2FA e obligatoriu. Configurează-l ca să poți folosi aplicația.</p>' : "") +
+        '<p style="margin-top:0">Scanează codul cu Google Authenticator, Microsoft Authenticator sau altă aplicație de autentificare, apoi scrie codul de 6 cifre afișat.</p>' +
+        '<div class="qr">' + r.qr + "<br><code>" + esc(r.secret) + "</code></div>" +
+        '<label class="frow">Cod din aplicație<input id="c2" inputmode="numeric" maxlength="7" autocomplete="one-time-code"></label>',
+        (forced ? '<button type="button" data-x="out" class="danger" style="margin-right:auto">Ieșire din cont</button>' : '<button type="button" data-x="no">Anulează</button>') +
+        '<button type="button" class="primary" data-x="ok">Activează</button>', "", forced);
+      $("#c2", m).focus();
+      m.addEventListener("click", function (e) {
+        var x = e.target.dataset.x;
+        if (x === "no") m.remove();
+        if (x === "out") post("/api/logout").finally(function () { location.href = "/login"; });
+        if (x === "ok") post("/api/me/2fa/confirm", { code: $("#c2", m).value }).then(function () {
+          m.remove(); toast("Autentificarea în doi pași e activă."); if (forced) location.reload(); else me.totp = true;
+        }, function (err) { toast(err.message, true); });
+      });
+    }, function (e) { toast(e.message, true); });
+  }
+
+  // ---------------------------------------------------------------- contul meu
+  function openAccount() {
+    var admin = me.role === "admin";
+    var twoTxt = me.public
+      ? (me.totp ? "Activă: poți intra și din afara biroului, la <b>" + esc(me.publicUrl) + "</b>, cu parola și codul de pe telefon."
+        : "Inactivă. Activeaz-o ca să poți intra din afara biroului, la <b>" + esc(me.publicUrl) + "</b>, cu parola și codul de pe telefon.") +
+        (me.external ? "" : " În birou ajunge parola.")
+      : (me.totp ? "Activă." : "Inactivă. Din afara biroului se poate intra doar cu 2FA activat.");
+    var m = modal("Contul meu",
+      '<p class="muted" style="margin-top:0">Conectat ca <b>' + esc(me.name || me.user) + "</b> (" + esc(me.user) + ", " + (admin ? "administrator" : "utilizator") + ")" +
+      " · versiunea " + esc(me.version) + "</p>" +
+      "<h4>Schimbă parola</h4>" +
+      '<label class="frow">Parola actuală<input type="password" id="pc" autocomplete="current-password"></label>' +
+      '<label class="frow">Parola nouă (minim 12 caractere)<input type="password" id="pn" autocomplete="new-password"></label>' +
+      (me.totp && me.twofa ? '<label class="frow">Cod 2FA<input id="pk" inputmode="numeric" maxlength="7" autocomplete="one-time-code"></label>' : "") +
+      '<p><button type="button" class="primary" data-x="pw">Schimbă parola</button></p>' +
+      "<h4>Autentificare în doi pași (2FA)</h4><p class=\"muted\">" + twoTxt + "</p>" +
+      '<p><button type="button" data-x="2fa">' + (me.totp ? "Mută pe alt telefon" : "Activează 2FA") + "</button>" +
+      (me.totp ? ' <button type="button" data-x="2off" class="danger">Dezactivează</button>' : "") + "</p>",
+      '<button type="button" data-x="out" class="danger" style="margin-right:auto">Ieșire din cont</button><button type="button" data-x="no">Închide</button>');
+    m.addEventListener("click", function (e) {
+      var x = e.target.dataset.x;
+      if (x === "no") m.remove();
+      if (x === "out") post("/api/logout").finally(function () { location.href = "/login"; });
+      if (x === "pw") post("/api/me/password", { current: $("#pc", m).value, new: $("#pn", m).value, code: ($("#pk", m) || {}).value || "" })
+        .then(function () { m.remove(); toast("Parola a fost schimbată. Celelalte sesiuni au fost închise."); }, function (err) { toast(err.message, true); });
+      if (x === "2fa") {
+        if (!me.totp && !me.public) { m.remove(); setup2fa(false); return; }
+        var q = modal(me.totp ? "Mută 2FA pe alt telefon" : "Activează 2FA",
+          '<label class="frow">Parola ta<input type="password" id="qp" autocomplete="current-password"></label>' +
+          (me.totp && me.twofa ? '<label class="frow">Codul de pe telefonul actual<input id="qc" inputmode="numeric" maxlength="7"></label>' : ""),
+          '<button type="button" data-x="no">Anulează</button><button type="button" class="primary" data-x="ok">Continuă</button>');
+        q.addEventListener("click", function (ev) {
+          var y = ev.target.dataset.x; if (!y) return;
+          var v = { password: $("#qp", q).value, code: ($("#qc", q) || {}).value || "" };
+          q.remove(); if (y === "ok") { m.remove(); setup2fa(false, v); }
+        });
+      }
+      if (x === "2off") {
+        var q2 = modal("Dezactivează 2FA", '<p style="margin-top:0">Fără 2FA nu mai poți intra din afara biroului.</p><label class="frow">Codul de pe telefon<input id="qd" inputmode="numeric" maxlength="7"></label>',
+          '<button type="button" data-x="no">Anulează</button><button type="button" class="danger" data-x="ok">Dezactivează</button>');
+        q2.addEventListener("click", function (ev) {
+          var y = ev.target.dataset.x; if (!y) return;
+          var code = $("#qd", q2).value; q2.remove();
+          if (y === "ok") post("/api/me/2fa/disable", { code: code }).then(function () { me.totp = false; m.remove(); toast("2FA dezactivat."); }, function (err) { toast(err.message, true); });
+        });
+      }
+    });
+  }
+
+  // ---------------------------------------------------------------- istoricul versiunilor
+  function openHistory() {
+    var admin = me.role === "admin";
+    var m = modal("Istoric", '<p class="muted">Se încarcă…</p>', '<button type="button" data-x="no">Închide</button>', "wide");
+    m.addEventListener("click", function (e) { if (e.target.dataset.x === "no") m.remove(); });
+    api("/api/istoric").then(function (d) {
+      var cur = window.DOSARE.rev;
+      $(".mb", m).innerHTML =
+        '<p class="muted" style="margin-top:0">Fiecare salvare devine o versiune nouă. Versiunile mai vechi de 14 zile se păstrează câte una pe zi. ' +
+        (admin ? "Poți descărca sau restaura orice versiune; restaurarea face o versiune nouă, nu șterge nimic." : "Un administrator poate restaura o versiune mai veche.") + "</p>" +
+        '<table class="dlist"><thead><tr><th>Versiune</th><th>Data</th><th>Cine</th><th>Ce s-a schimbat</th>' + (admin ? "<th></th>" : "") + "</tr></thead><tbody>" +
+        d.versiuni.map(function (v) {
+          return "<tr><td>v" + v.rev + (v.rev === cur ? ' <span class="pill">curentă</span>' : "") + "</td><td>" + esc(when(v.ts)) + "</td><td>" + esc(v.user) + "</td><td>" +
+            esc([v.nota, v.schimbari].filter(Boolean).join(" · ") || "—") + "</td>" +
+            (admin ? '<td class="act"><a href="/api/istoric/' + v.rev + '" download>Descarcă</a>' + (v.rev === cur ? "" : ' <button type="button" data-rev="' + v.rev + '">Restaurează</button>') + "</td>" : "") + "</tr>";
+        }).join("") + "</tbody></table>" +
+        '<p class="muted">Copii zilnice pe server (data\\copii): ' + (d.copii.length ? d.copii.length + ", ultima " + esc(d.copii[0].name) : "încă niciuna") +
+        '. Intră și în copia de siguranță din Server Manager. <a href="/api/export" download>Descarcă datele de acum (JSON)</a></p>';
+    }, function (e) { $(".mb", m).innerHTML = '<p class="dnote">' + esc(e.message) + "</p>"; });
+    m.addEventListener("click", function (e) {
+      var b = e.target.closest("[data-rev]"); if (!b) return;
+      var rev = +b.dataset.rev;
+      askCode("Readuci datele la versiunea <b>v" + rev + "</b>. Ce s-a salvat după ea rămâne în istoric și poate fi readus.").then(function (code) {
+        if (code === null) return;
+        post("/api/istoric/" + rev + "/restaurare", { code: code }).then(function (r) {
+          m.remove(); toast("Datele au fost readuse la v" + rev + " (versiune nouă: v" + r.rev + ")."); window.DOSARE.reload();
+        }, function (err) { toast(err.message, true); });
+      });
+    });
+  }
+
+  // ---------------------------------------------------------------- administrare
+  function openAdmin(tab) {
+    var m = modal("Administrare", '<div class="dtabs"><a data-t="users">Utilizatori</a><a data-t="import">Import date</a><a data-t="audit">Jurnal</a></div><div id="adm"></div>',
+      '<button type="button" data-x="no">Închide</button>', "wide");
+    function show(t) {
+      m.querySelectorAll("[data-t]").forEach(function (a) { a.classList.toggle("on", a.dataset.t === t); });
+      ({ users: admUsers, import: admImport, audit: admAudit })[t]($("#adm", m));
+    }
+    m.addEventListener("click", function (e) {
+      if (e.target.dataset.x === "no") m.remove();
+      var t = e.target.closest("[data-t]"); if (t) show(t.dataset.t);
+    });
+    show(tab || "users");
+  }
+
+  function admUsers(el) {
+    el.innerHTML = '<p class="muted">Se încarcă…</p>';
+    api("/api/admin/users").then(function (users) {
+      el.innerHTML = '<table class="dlist"><thead><tr><th>Utilizator</th><th>Nume</th><th>Rol</th><th>2FA</th><th>Ultima conectare</th><th></th></tr></thead><tbody>' +
+        users.map(function (u) {
+          return "<tr><td><b>" + esc(u.user) + "</b></td><td>" + esc(u.name) + '</td><td><span class="pill">' + (u.role === "admin" ? "administrator" : "utilizator") + "</span></td>" +
+            "<td>" + (u.totp ? "da" : '<span class="muted">nu</span>') + "</td><td>" + esc(when(u.last_login)) + '</td><td class="act">' +
+            (u.user === me.user ? "" : '<button type="button" data-role="' + esc(u.user) + '" data-v="' + (u.role === "admin" ? "utilizator" : "admin") + '">' + (u.role === "admin" ? "Fă utilizator" : "Fă admin") + "</button> " +
+              '<button type="button" data-2fa="' + esc(u.user) + '"' + (u.totp ? "" : " disabled") + ">Resetează 2FA</button> " +
+              '<button type="button" class="danger" data-del="' + esc(u.user) + '">Șterge</button>') + "</td></tr>";
+        }).join("") + "</tbody></table>" +
+        "<h4>Cont nou</h4><div class=\"grid2\">" +
+        '<label class="frow">Utilizator (pentru autentificare)<input id="nu" autocomplete="off"></label>' +
+        '<label class="frow">Nume afișat<input id="nn" autocomplete="off"></label>' +
+        '<label class="frow">Parolă inițială (minim 12 caractere)<input id="np" type="password" autocomplete="new-password"></label>' +
+        '<label class="frow">Rol<select id="nr"><option value="utilizator">Utilizator</option><option value="admin">Administrator</option></select></label></div>' +
+        '<p><button type="button" class="primary" id="ncreate">Creează contul</button></p>' +
+        '<p class="muted">Utilizatorii pot face tot ce ține de dosare. Administratorii pot în plus să gestioneze conturile, să importe date și să restaureze versiuni.</p>';
+      $("#ncreate", el).addEventListener("click", function () {
+        var user = $("#nu", el).value.trim();
+        askCode("Creezi contul <b>" + esc(user) + "</b>.").then(function (code) {
+          if (code === null) return;
+          post("/api/admin/users", { action: "create", user: user, name: $("#nn", el).value, password: $("#np", el).value, role: $("#nr", el).value, code: code })
+            .then(function () { toast("Contul " + user + " a fost creat. Comunică-i parola inițială."); admUsers(el); }, function (e) { toast(e.message, true); });
+        });
+      });
+      el.querySelector("tbody").addEventListener("click", function (e) {
+        var b = e.target.closest("button"); if (!b) return;
+        var action, user, text, extra = {};
+        if (b.dataset.del) { action = "delete"; user = b.dataset.del; text = "Ștergi contul <b>" + esc(user) + "</b>. Ce a salvat rămâne în date și în istoric."; }
+        else if (b.dataset["2fa"]) { action = "reset2fa"; user = b.dataset["2fa"]; text = "Scoți 2FA pentru <b>" + esc(user) + "</b> (telefon pierdut). Și-l poate activa din nou din „Cont”, din birou."; }
+        else if (b.dataset.role) { action = "role"; user = b.dataset.role; extra.role = b.dataset.v; text = "<b>" + esc(user) + "</b> devine " + (b.dataset.v === "admin" ? "administrator" : "utilizator") + "."; }
+        else return;
+        askCode(text).then(function (code) {
+          if (code === null) return;
+          post("/api/admin/users", Object.assign({ action: action, user: user, code: code }, extra)).then(function () { toast("Gata."); admUsers(el); }, function (err) { toast(err.message, true); });
+        });
+      });
+    }, function (e) { el.innerHTML = '<p class="dnote">' + esc(e.message) + "</p>"; });
+  }
+
+  function admImport(el) {
+    el.innerHTML = '<p style="margin-top:0">Încarcă pagina <b>Dosare OCPI</b> salvată din Claude (fișierul .html, cu toate datele în ea) sau un export JSON din această aplicație. ' +
+      "Datele încărcate devin versiunea curentă; cele de acum rămân în <b>Istoric</b> și pot fi readuse oricând.</p>" +
+      '<p><input type="file" id="impf" accept=".html,.htm,.json"></p><p><button type="button" class="primary" id="impgo" disabled>Importă</button></p><div id="impres"></div>';
+    var f = $("#impf", el), go = $("#impgo", el);
+    f.addEventListener("change", function () { go.disabled = !f.files.length; });
+    go.addEventListener("click", function () {
+      var file = f.files[0]; if (!file) return;
+      askCode("Înlocuiești datele de acum cu cele din <b>" + esc(file.name) + "</b>.").then(function (code) {
+        if (code === null) return;
+        go.disabled = true;
+        file.arrayBuffer().then(function (buf) {
+          return api("/api/import", { method: "POST", body: buf, headers: { "Content-Type": "application/octet-stream", "x-dosare-code": code } });
+        }).then(function (r) {
+          var c = r.counts || {};
+          $("#impres", el).innerHTML = '<p class="dok">Import reușit: versiunea v' + r.rev + " · " + (c.dosare || 0) + " dosare OCPI, " + (c.programari || 0) + " programări, " +
+            (c.cp || 0) + " înregistrări în evidența lucrărilor, " + (c.registru || 0) + " în RGI.</p>";
+          window.DOSARE.reload();
+        }, function (e) { $("#impres", el).innerHTML = '<p class="dnote">' + esc(e.message) + "</p>"; })
+          .finally(function () { go.disabled = false; });
+      });
+    });
+  }
+
+  function admAudit(el) {
+    el.innerHTML = '<p class="muted">Se încarcă…</p>';
+    api("/api/admin/audit").then(function (rows) {
+      el.innerHTML = '<table class="dlist"><thead><tr><th>Ora</th><th>Utilizator</th><th>Acțiune</th><th>Detalii</th><th>IP</th></tr></thead><tbody>' +
+        (rows.map(function (r) {
+          return '<tr class="' + (r.ok ? "" : "bad") + '"><td>' + esc(when(r.time)) + "</td><td>" + esc(r.user || "") + "</td><td>" + esc(r.action) + "</td><td>" + esc(r.detail || "") + "</td><td>" + esc(r.ip || "") + "</td></tr>";
+        }).join("") || '<tr><td colspan="5" class="muted">Nimic încă.</td></tr>') + "</tbody></table>";
+    }, function (e) { el.innerHTML = '<p class="dnote">' + esc(e.message) + "</p>"; });
+  }
+
+  // ---------------------------------------------------------------- pornire (apelat de server.js)
+  window.DOSARE_CONT = {
+    start: function (m) {
+      me = m;
+      $("#dbar-who").textContent = me.name || me.user;
+      $("#dbar-adm").hidden = me.role !== "admin";
+      $("#dbar-cont").addEventListener("click", openAccount);
+      $("#dbar-ist").addEventListener("click", openHistory);
+      $("#dbar-adm").addEventListener("click", function () { openAdmin("users"); });
+      if (me.needs_2fa_setup) setup2fa(true);
+      else if (me.public && !me.totp && !me.external) {
+        var b = $("#dbanner");
+        b.innerHTML = '<span>Poți intra și din afara biroului, la <b>' + esc(me.publicUrl) + "</b>, după ce activezi 2FA pentru contul tău.</span>";
+        var x = document.createElement("button"); x.type = "button"; x.textContent = "Activează 2FA";
+        x.addEventListener("click", function () { b.hidden = true; openAccount(); });
+        b.appendChild(x); b.hidden = false;
+      }
+    },
+    noData: function () {
+      if (me.role === "admin") {
+        var m = modal("Bun venit în eSurvey Dosare", '<p style="margin-top:0">Aplicația nu are încă date. Importă pagina <b>Dosare OCPI</b> salvată din Claude: toate dosarele, programările, evidența lucrărilor și RGI-ul trec aici.</p>',
+          '<button type="button" data-x="no">Mai târziu</button><button type="button" class="primary" data-x="imp">Importă date</button>');
+        m.addEventListener("click", function (e) { var x = e.target.dataset.x; if (x) m.remove(); if (x === "imp") openAdmin("import"); });
+      } else toast("Aplicația nu are încă date: un administrator trebuie să le importe.", true);
+    },
+    toast: toast
+  };
+})();

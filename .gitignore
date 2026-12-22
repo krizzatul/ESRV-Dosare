@@ -1,0 +1,7 @@
+# date locale (dosarele, conturi, 2FA, certificat) — nu se urcă niciodată
+data/
+.venv/
+__pycache__/
+*.pyc
+.coverage
+.pytest_cache/

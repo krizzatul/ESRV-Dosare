@@ -1,0 +1,46 @@
+/* eSurvey Dosare — bara de sus, ferestrele contului/istoricului/administrării. Folosește culorile tracker-ului (tracker.css). */
+.dbar{position:sticky;top:0;z-index:40;display:flex;align-items:center;gap:8px;padding:6px 14px;background:#14181f;color:#e7ecef;font:13px var(--font-ui);box-shadow:0 1px 0 rgba(0,0,0,.25)}
+.dbar-app{display:flex;align-items:center;gap:8px;font-weight:600;letter-spacing:.01em}
+.dbar-app img{width:22px;height:22px;border-radius:5px}
+.dbar-sync{color:#9aa7b0;font-family:var(--font-data);font-size:12px;margin-left:6px}
+.dbar-grow{flex:1}
+.dbar-who{color:#c9d3d9;margin-right:4px}
+.dbar button{font:inherit;font-size:12.5px;padding:4px 10px;border-radius:6px;border:1px solid #3a4652;background:#222a33;color:#e7ecef;cursor:pointer}
+.dbar button:hover{background:#2d3742}
+@media (max-width:640px){.dbar-sync,.dbar-who{display:none}}
+.dbanner{display:flex;flex-wrap:wrap;align-items:center;gap:10px;justify-content:center;padding:8px 14px;background:var(--accent-soft);color:var(--ink);border-bottom:1px solid var(--accent);font:14px var(--font-ui)}
+.dbanner button{font:inherit;padding:4px 12px;border-radius:6px;border:1px solid var(--accent);background:var(--accent);color:var(--accent-ink);cursor:pointer}
+
+.dtoast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:100;max-width:min(92vw,560px);padding:10px 16px;border-radius:8px;background:var(--ink);color:#fff;font:14px var(--font-ui);box-shadow:0 6px 24px rgba(0,0,0,.25)}
+.dtoast.bad{background:var(--late)}
+
+.dmodal-bg{position:fixed;inset:0;z-index:90;background:rgba(20,24,31,.45);display:flex;align-items:flex-start;justify-content:center;padding:6vh 12px;overflow:auto}
+.dmodal{background:var(--surface);color:var(--ink);border-radius:10px;width:min(480px,100%);padding:18px 20px;box-shadow:0 12px 40px rgba(0,0,0,.3);font:14px/1.45 var(--font-ui)}
+.dmodal.wide{width:min(980px,100%)}
+.dmodal h3{margin:0 0 12px;font-size:1.1rem}
+.dmodal h4{margin:16px 0 8px;font-size:.95rem}
+.dmodal .buttons{display:flex;gap:8px;justify-content:flex-end;margin-top:16px;flex-wrap:wrap}
+.dmodal button,.dmodal select,.dmodal input{font:inherit}
+.dmodal button{padding:6px 12px;border-radius:6px;border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer}
+.dmodal button:hover{border-color:var(--accent)}
+.dmodal button.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.dmodal button.danger{color:var(--late);border-color:var(--late)}
+.dmodal button:disabled{opacity:.5;cursor:default}
+.dmodal .frow{display:grid;gap:4px;margin:8px 0;font-size:.86rem;color:var(--muted)}
+.dmodal .frow input,.dmodal .frow select{padding:7px 9px;border:1px solid var(--line);border-radius:6px;color:var(--ink);background:var(--surface)}
+.dmodal .grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:0 14px}
+.dmodal .muted{color:var(--muted)}
+.dmodal .qr{text-align:center;margin:10px 0}.dmodal .qr svg{width:180px;height:180px}
+.dmodal code{font-family:var(--font-data);font-size:.85rem;word-break:break-all}
+.dnote{padding:8px 12px;border-radius:6px;background:var(--late-soft);color:var(--late)}
+.dok{padding:8px 12px;border-radius:6px;background:var(--ok-soft);color:var(--ok)}
+.dtabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin:-4px 0 12px}
+.dtabs a{padding:6px 12px;cursor:pointer;border-bottom:2px solid transparent;color:var(--muted)}
+.dtabs a.on{color:var(--accent);border-bottom-color:var(--accent);font-weight:600}
+.dlist{width:100%;border-collapse:collapse;font-size:.86rem}
+.dlist th{text-align:left;color:var(--muted);font-weight:600;font-size:.75rem;text-transform:uppercase;letter-spacing:.05em;padding:6px 8px;border-bottom:1px solid var(--line)}
+.dlist td{padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+.dlist td.act{white-space:nowrap;text-align:right}
+.dlist tr.bad td{color:var(--late)}
+.dlist a{color:var(--accent)}
+.dmodal .pill{display:inline-block;padding:0 7px;border-radius:999px;background:var(--accent-soft);color:var(--accent);font-size:.75rem;font-weight:600}

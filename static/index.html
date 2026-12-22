@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Dosare OCPI</title>
+<link rel="icon" type="image/png" href="/static/favicon.png">
+<link rel="apple-touch-icon" href="/static/icon-192.png">
+<link rel="stylesheet" href="/static/vendor/fonts/fonts.css">
+<link rel="stylesheet" href="/static/tracker.css">
+<link rel="stylesheet" href="/static/cont.css">
+</head>
+<body>
+<div class="dbar" id="dbar">
+  <span class="dbar-app"><img src="/static/icon-192.png" alt="">eSurvey Dosare</span>
+  <span class="dbar-sync" id="dbar-sync"></span>
+  <span class="dbar-grow"></span>
+  <span class="dbar-who" id="dbar-who"></span>
+  <button type="button" id="dbar-ist">Istoric</button>
+  <button type="button" id="dbar-adm" hidden>Administrare</button>
+  <button type="button" id="dbar-cont">Cont</button>
+</div>
+<div class="dbanner" id="dbanner" hidden></div>
+<div class="wrap">
+  <header>
+    <div>
+      <div class="eyebrow">eSurvey GeoControl</div>
+      <h1 id="page-h1">Dosare OCPI</h1>
+    </div>
+    <div class="sync">
+      <div class="today" id="today"></div>
+      <span class="dos-only">
+        <button type="button" id="import-btn">Importă din eTerra</button>
+        <input type="file" id="import-file" accept=".xls,.xlsx,.csv" hidden>
+        <button type="button" id="export-btn" hidden>Export Excel</button>
+        <button type="button" id="stats-btn" aria-expanded="false" aria-controls="stats">Statistici</button>
+      </span>
+    </div>
+  </header>
+  <nav class="tabs" role="tablist" aria-label="Secțiuni">
+    <button type="button" role="tab" id="tab-btn-dosare" data-tab="dosare" aria-selected="true" aria-controls="tab-dosare">Dosare OCPI</button>
+    <button type="button" role="tab" id="tab-btn-prog" data-tab="prog" aria-selected="false" aria-controls="tab-prog">Programare lucrări <b class="badge" id="prog-count"></b></button>
+    <button type="button" role="tab" id="tab-btn-cp" data-tab="cp" aria-selected="false" aria-controls="tab-cp">Evidență Lucrări și Numere CP</button>
+    <button type="button" role="tab" id="tab-btn-reg" data-tab="reg" aria-selected="false" aria-controls="tab-reg">RGI</button>
+  </nav>
+  <div class="tabpane" id="tab-dosare" role="tabpanel" aria-labelledby="tab-btn-dosare">
+  <section class="imp" id="import" aria-label="Import eTerra" hidden></section>
+  <section class="stats" id="stats" aria-label="Statistici" hidden></section>
+
+  <div class="toolbar">
+    <div class="summary" id="summary"></div>
+    <div class="finder">
+      <select id="an" aria-label="An"><option value="">Toți anii</option></select>
+      <select id="tipf" aria-label="Tip lucrare"><option value="">Toate tipurile</option></select>
+      <input id="q" type="search" placeholder="Caută client, UAT, nr. cerere" aria-label="Caută">
+      <label class="tog"><input type="checkbox" id="show-extr"> Arată extrasele</label>
+    </div>
+  </div>
+
+  <div class="board" id="board" role="table" aria-label="Dosare"></div>
+
+  <form class="add" id="add-form" autocomplete="off">
+    <div class="eyebrow" id="f-title">Adaugă dosar</div>
+    <div class="fields">
+      <label>Client<input id="f-client" required placeholder="ex. POPESCU"></label>
+      <label>UAT<input id="f-uat" required placeholder="ex. Tuzla"></label>
+      <label>Obiect / flux
+        <select id="f-obiect">
+          <option>Prima înregistrare UI</option>
+          <option>Prima înregistrare imobil</option>
+          <option>Recepție tehnică</option>
+          <option>Actualizare informații tehnice</option>
+          <option>Dezmembrare / alipire</option>
+          <option>Altele</option>
+        </select>
+      </label>
+      <label>Nr. cerere<input id="f-nr" inputmode="numeric" placeholder="ex. 228265"></label>
+      <label>Data cerere<input id="f-data" class="dmy" required></label>
+      <label>Termen<input id="f-termen" class="dmy" required></label>
+      <label>Notă<input id="f-nota" placeholder="opțional"></label>
+      <label id="f-stare-l" hidden>Stare<select id="f-stare"><option value="lucru">În lucru</option><option value="solutionat">Soluționat</option><option value="final">Finalizat</option></select></label>
+    </div>
+    <div class="form-foot">
+      <span class="hint">Termenul de soluționare se trece din recipisa OCPI.</span>
+      <span class="btns"><button type="button" id="f-cancel" hidden>Renunță</button><button type="submit" class="primary" id="f-submit">Adaugă</button></span>
+    </div>
+  </form>
+  </div>
+
+  <div class="tabpane" id="tab-prog" role="tabpanel" aria-labelledby="tab-btn-prog" hidden>
+    <div class="toolbar">
+      <div class="summary" id="p-summary"></div>
+      <div class="finder">
+        <div class="seg" role="group" aria-label="Vizualizare">
+          <button type="button" id="p-view-list" aria-pressed="true">Listă</button>
+          <button type="button" id="p-view-cal" aria-pressed="false">Calendar</button>
+        </div>
+        <input id="p-q" type="search" placeholder="Caută client, UAT, telefon" aria-label="Caută lucrări">
+      </div>
+    </div>
+    <form class="add" id="p-form" autocomplete="off">
+      <div class="eyebrow" id="p-form-title">Adaugă lucrare de preluat</div>
+      <div class="fields">
+        <label>Client<input id="p-client" required placeholder="ex. POPESCU"></label>
+        <label>Telefon<input id="p-tel" type="tel" placeholder="ex. 0722 123 456"></label>
+        <label>Județ<select id="p-judet"><option>Alba</option><option>Arad</option><option>Argeș</option><option>Bacău</option><option>Bihor</option><option>Bistrița-Năsăud</option><option>Botoșani</option><option>Brașov</option><option>Brăila</option><option>București</option><option>Buzău</option><option>Caraș-Severin</option><option>Călărași</option><option>Cluj</option><option selected>Constanța</option><option>Covasna</option><option>Dâmbovița</option><option>Dolj</option><option>Galați</option><option>Giurgiu</option><option>Gorj</option><option>Harghita</option><option>Hunedoara</option><option>Ialomița</option><option>Iași</option><option>Ilfov</option><option>Maramureș</option><option>Mehedinți</option><option>Mureș</option><option>Neamț</option><option>Olt</option><option>Prahova</option><option>Satu Mare</option><option>Sălaj</option><option>Sibiu</option><option>Suceava</option><option>Teleorman</option><option>Timiș</option><option>Tulcea</option><option>Vaslui</option><option>Vâlcea</option><option>Vrancea</option></select></label>
+        <label>UAT<select id="p-uat"><option value="">— alege UAT —</option></select></label>
+        <label>Localitate<select id="p-localitate"><option value="">—</option></select></label>
+        <label>Adresă / nr. cadastral<input id="p-adresa" placeholder="opțional"></label>
+        <label>Nr. Folder<input id="p-cpreg" placeholder="opțional, ex. 191"></label>
+        <label>Nr. CP<input id="p-cpnr" placeholder="opțional, ex. 108"></label>
+        <label>Lucrare
+          <select id="p-lucrare">
+            <option>Prima înregistrare imobil</option>
+            <option>Prima înregistrare UI</option>
+            <option>Dezmembrare imobil</option>
+            <option>Alipire imobile</option>
+            <option>Actualizare date imobil</option>
+            <option>Recepție tehnică</option>
+            <option>Ridicare topografică</option>
+            <option>Trasare</option>
+            <option>Altele</option>
+          </select>
+        </label>
+        <label>Depunere la OCPI
+          <select id="p-ocpi">
+            <option value="da" selected>Da, se depune la OCPI</option>
+            <option value="nu">Nu, se finalizează la predare</option>
+            <option value="etape">În 2 etape: măsurători → (acte client) → depunere OCPI</option>
+          </select>
+        </label>
+        <label>Prioritate
+          <select id="p-prio">
+            <option value="urgenta">Urgentă</option>
+            <option value="normala" selected>Normală</option>
+            <option value="scazuta">Scăzută</option>
+          </select>
+        </label>
+        <label class="no-et">Preț lucrare (lei)<input id="p-pret" inputmode="decimal" placeholder="ex. 2500"></label>
+        <label class="et-only" hidden>Preț etapa 1 – măsurători (lei)<input id="p-pret1" inputmode="decimal" placeholder="ex. 1000"></label>
+        <label class="et-only" hidden>Preț etapa 2 – documentație OCPI (lei)<input id="p-pret3" inputmode="decimal" placeholder="ex. 600"></label>
+        <label class="et-only" hidden>Taxe OCPI<select id="p-taxe"><option value="separat">Plătite separat de client</option><option value="incluse">Incluse în preț</option></select></label>
+        <label>Avans primit (lei)<input id="p-avans" inputmode="decimal" placeholder="ex. 1000"></label>
+        <label class="ocpi-only">Taxe OCPI<span class="chkline"><input type="checkbox" id="p-taxeok"> achitate</span></label>
+        <label>Primită la<input id="p-primit" class="dmy"></label>
+        <label>Începere estimată<input id="p-start" class="dmy"></label>
+        <label class="wide">Notă<input id="p-nota" placeholder="opțional"></label>
+      </div>
+      <div class="form-foot">
+        <span class="hint">Fără dată de începere, lucrarea apare la „Neprogramate”.</span>
+        <span class="btns"><button type="button" id="p-cancel" hidden>Renunță</button><button type="submit" class="primary" id="p-submit">Adaugă lucrarea</button></span>
+      </div>
+      <div class="cp-ask" id="p-cpask" role="alert" hidden></div>
+    </form>
+    <div id="p-board"></div>
+  </div>
+  <div class="tabpane" id="tab-cp" role="tabpanel" aria-labelledby="tab-btn-cp" hidden>
+    <div class="toolbar">
+      <div class="cp-next" id="cp-next"></div>
+      <div class="finder">
+        <select id="cp-an" aria-label="An"></select>
+        <input id="cp-q" type="search" placeholder="Caută adresă, tip, client, nr. CP" aria-label="Caută în registru">
+        <label class="tog"><input type="checkbox" id="cp-only"> Doar cu nr. CP</label>
+        <button type="button" id="cp-imp-btn">Importă listă foldere</button>
+        <input type="file" id="cp-imp-file" accept=".txt,text/plain" hidden>
+      </div>
+    </div>
+    <section class="imp" id="cp-import" aria-label="Import listă foldere" hidden></section>
+    <form class="add" id="cp-form" autocomplete="off">
+      <div class="eyebrow" id="cp-form-title">Înregistrare nouă în registru</div>
+      <div class="fields">
+        <label>Județ<select id="cp-judet"><option>Alba</option><option>Arad</option><option>Argeș</option><option>Bacău</option><option>Bihor</option><option>Bistrița-Năsăud</option><option>Botoșani</option><option>Brașov</option><option>Brăila</option><option>București</option><option>Buzău</option><option>Caraș-Severin</option><option>Călărași</option><option>Cluj</option><option selected>Constanța</option><option>Covasna</option><option>Dâmbovița</option><option>Dolj</option><option>Galați</option><option>Giurgiu</option><option>Gorj</option><option>Harghita</option><option>Hunedoara</option><option>Ialomița</option><option>Iași</option><option>Ilfov</option><option>Maramureș</option><option>Mehedinți</option><option>Mureș</option><option>Neamț</option><option>Olt</option><option>Prahova</option><option>Satu Mare</option><option>Sălaj</option><option>Sibiu</option><option>Suceava</option><option>Teleorman</option><option>Timiș</option><option>Tulcea</option><option>Vaslui</option><option>Vâlcea</option><option>Vrancea</option></select></label>
+        <label>UAT<select id="cp-uat"><option value="">— alege UAT —</option></select></label>
+        <label>Localitate<select id="cp-localitate"><option value="">—</option></select></label>
+        <label>Adresă / nr. cadastral<input id="cp-adresa" placeholder="ex. Str. Lebedei Nr. 11 sau Parcela A259-81"></label>
+        <label>Tip lucrare<select id="cp-tip"><option>Prima Înscriere</option><option>Actualizare</option><option>Dezmembrare</option><option>Alipire</option><option>Recepție Tehnică</option><option>Apartamentare</option><option>Redepunere</option><option>Îndreptare Eroare</option><option>Notare CF</option><option>Anulare NC</option><option>Plan Edificare Construcție</option><option>Plan de Situație</option><option>Trasare</option><option>Ridicare Topo</option><option>Modelare 3D</option><option>Consultanță</option><option>Informații</option></select></label>
+        <label>Data<input id="cp-data" class="dmy"></label>
+        <label>Client<input id="cp-client" placeholder="opțional"></label>
+        <label class="cp-new">Nr. CP<select id="cp-aloca"><option value="da">Alocă următorul nr. CP</option><option value="nu">Fără nr. CP (nu se depune la OCPI)</option></select></label>
+        <label class="cp-edit" hidden>Nr. CP<input id="cp-nr" inputmode="numeric" placeholder="gol = fără CP"></label>
+        <label>Nr. FOLDER<input id="cp-reg" inputmode="numeric"></label>
+        <label class="cp-new">RGI<select id="cp-ie"><option value="da">Alocă următorul nr. RGI</option><option value="leaga">Leagă un nr. RGI existent</option><option value="nu">Fără nr. în RGI</option></select></label>
+        <label id="cp-rgi-l" hidden>Nr. RGI<input id="cp-rgi" inputmode="numeric" placeholder="ex. 390"></label>
+      </div>
+      <div class="form-foot">
+        <span class="hint" id="cp-hint"></span>
+        <span class="btns"><button type="button" id="cp-cancel" hidden>Renunță</button><button type="submit" class="primary" id="cp-submit">Înregistrează</button></span>
+      </div>
+    </form>
+    <div class="board" id="cp-board"></div>
+  </div>
+  <div class="tabpane" id="tab-reg" role="tabpanel" aria-labelledby="tab-btn-reg" hidden>
+    <div class="toolbar">
+      <div class="cp-next" id="reg-next"></div>
+      <div class="finder">
+        <select id="reg-an" aria-label="An"></select>
+        <select id="reg-tipf" aria-label="Conținut"></select>
+        <input id="reg-q" type="search" placeholder="Caută destinatar, adresă, telefon, nr." aria-label="Caută în registru">
+      </div>
+    </div>
+    <form class="add" id="reg-form" autocomplete="off">
+      <div class="eyebrow" id="reg-form-title">Înregistrare nouă</div>
+      <div class="fields">
+        <label>Nr.<input id="reg-nr" inputmode="numeric"></label>
+        <label>Data<input id="reg-data" class="dmy"></label>
+        <label>Conținut<input id="reg-tip" list="reg-tipuri" required placeholder="ex. Convenție"></label>
+        <label>Destinatar<input id="reg-dest" list="reg-clienti" required placeholder="ex. Popescu Ion"></label>
+        <label>Telefon<input id="reg-tel" type="tel" placeholder="ex. 0722 123 456"></label>
+        <label>Nr. Folder<input id="reg-cp" inputmode="numeric" placeholder="opțional, ex. 191"></label>
+        <label>Nr. CP<input id="reg-cpnr" inputmode="numeric" placeholder="opțional, ex. 108"></label>
+        <label class="wide">Adresă<input id="reg-adresa" placeholder="ex. Tuzla, Str. Constanței Nr. 54"></label>
+      </div>
+      <datalist id="reg-tipuri"></datalist><datalist id="reg-clienti"></datalist>
+      <div class="form-foot">
+        <span class="hint" id="reg-hint"></span>
+        <span class="btns"><button type="button" id="reg-cancel" hidden>Renunță</button><button type="submit" class="primary" id="reg-submit">Înregistrează</button></span>
+      </div>
+    </form>
+    <div class="board" id="reg-board"></div>
+  </div>
+  <div class="status" id="status" role="status"></div>
+</div>
+
+<script src="/static/cont.js"></script>
+<script src="/static/server.js"></script>
+</body>
+</html>

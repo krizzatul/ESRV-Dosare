@@ -1,0 +1,13 @@
+:root{--bg:#f3f5f6;--surface:#fff;--line:#d9dfe3;--ink:#18252d;--muted:#5b6b75;--accent:#1f5f7a;--late:#b3261e;--font-ui:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif}
+*{box-sizing:border-box}
+body.login-page{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#14181f;font:15px var(--font-ui);color:var(--ink);padding:16px}
+.login{width:min(360px,100%);background:var(--surface);border-radius:12px;padding:26px 24px;display:grid;gap:10px;box-shadow:0 18px 50px rgba(0,0,0,.45)}
+.login .logo{width:72px;height:72px;justify-self:center;border-radius:14px}
+.login h1{margin:4px 0 0;text-align:center;font-size:1.35rem}
+.login p{margin:0;text-align:center;color:var(--muted)}
+.login input{font:inherit;padding:10px 12px;border:1px solid var(--line);border-radius:8px}
+.login input:focus{outline:2px solid var(--accent);outline-offset:-1px}
+.login button{font:inherit;font-weight:600;padding:10px;border-radius:8px;border:0;background:var(--accent);color:#fff;cursor:pointer}
+.login button:disabled{opacity:.6}
+.login .err{color:var(--late);min-height:1.2em;font-size:.9rem;text-align:center}
+.login-foot{font-size:.82rem}.login-foot a{color:var(--accent)}
