@@ -8,22 +8,23 @@
 <link rel="icon" type="image/png" sizes="192x192" href="/static/icon-192.png">
 <link rel="apple-touch-icon" href="/static/apple-touch-icon.png">
 <link rel="manifest" href="/static/manifest.json">
-<meta name="theme-color" content="#14181f">
-<link rel="stylesheet" href="/static/vendor/fonts/fonts.css">
-<link rel="stylesheet" href="/static/login.css">
+<meta name="theme-color" content="#0b0c0f">
+<link rel="stylesheet" href="/static/autentificare.css">
 </head>
-<body class="login-page">
-<form class="login" id="f" autocomplete="on">
-  <img class="logo" src="/static/icon-192.png" alt="">
+<body class="auth-page">
+<form class="auth" id="f" autocomplete="on">
+  <img class="auth-logo" src="/static/icon-512.png" alt="">
   <h1>eSurvey Dosare</h1>
-  <p>Dosare OCPI · Programări · Evidență lucrări · RGI</p>
-  <p id="sub">Autentificare</p>
-  <input name="username" placeholder="Utilizator" autocomplete="username" required autofocus>
-  <input name="password" type="password" placeholder="Parolă" autocomplete="current-password" required>
-  <input name="code" placeholder="Cod 2FA (6 cifre)" inputmode="numeric" autocomplete="one-time-code" maxlength="7" hidden>
-  <div class="err" id="err" role="alert"></div>
-  <button class="primary" type="submit">Conectare</button>
-  <p class="login-foot">Doar din rețeaua biroului · <a href="/ca.crt">certificatul firmei</a></p>
+  <div class="auth-step">
+    <input name="username" placeholder="Utilizator" aria-label="Utilizator" autocomplete="username" autocapitalize="none" spellcheck="false" required autofocus>
+    <div class="auth-pw">
+      <input name="password" type="password" placeholder="Parolă" aria-label="Parolă" autocomplete="current-password" required>
+      <button type="button" class="auth-eye" id="ochi" aria-label="Arată parola" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></button>
+    </div>
+    <input name="code" placeholder="Cod 2FA" aria-label="Cod 2FA din aplicația de pe telefon" inputmode="numeric" autocomplete="one-time-code" maxlength="7" hidden>
+  </div>
+  <div class="auth-err" id="err" role="alert"></div>
+  <button class="auth-go" type="submit">Conectare</button>
 </form>
 <script src="/static/login.js"></script>
 </body>

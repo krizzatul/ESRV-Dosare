@@ -107,7 +107,8 @@ def test_alt_nume_si_rute_interne(net):
     assert out().get("/ca.crt").status_code == 404 and out().get("/api/health").status_code == 404
     page = out().get("/login").text
     assert 'maxlength="7" required' in page and "ca.crt" not in page
-    assert 'maxlength="7" hidden' in office().get("/login").text
+    assert 'maxlength="7" hidden' in office().get("/login").text and "ca.crt" not in office().get("/login").text
+    assert office().get("/ca.crt").status_code != 403                          # în birou, linkul e la Cont
 
 
 def test_blocare_dupa_adresa_reala_si_separat_de_birou(net):

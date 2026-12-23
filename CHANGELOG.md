@@ -1,5 +1,10 @@
 # Noutăți eSurvey Dosare
 
+## 1.4.5 — pagina de autentificare în stilul comun
+- Pagina de autentificare arată ca în celelalte aplicații: doar pictograma, numele și câmpurile, cu buton care arată parola.
+- Utilizatorul, parola și codul 2FA rămân pe aceeași pagină. Din internet, codul se cere tot de la început, ca nimeni să nu afle de afară că a nimerit parola.
+- Linkul către certificatul firmei s-a mutat la **Cont** (apare doar în birou).
+
 ## 1.4.4 — pictogramă nouă
 - Pictograma are stilul comun al aplicațiilor eSurvey: în browser, în bara de sus, la autentificare și pe desktop.
 - Instalată din Chrome, aplicația se numește **eSurvey Dosare**. O scurtătură creată înainte își poate păstra numele și pictograma vechi; se șterge și se creează din nou.

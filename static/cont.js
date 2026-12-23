@@ -84,7 +84,8 @@
       '<p><button type="button" class="primary" data-x="pw">Schimbă parola</button></p>' +
       "<h4>Autentificare în doi pași (2FA)</h4><p class=\"muted\">" + twoTxt + "</p>" +
       '<p><button type="button" data-x="2fa">' + (me.totp ? "Mută pe alt telefon" : "Activează 2FA") + "</button>" +
-      (me.totp ? ' <button type="button" data-x="2off" class="danger">Dezactivează</button>' : "") + "</p>",
+      (me.totp ? ' <button type="button" data-x="2off" class="danger">Dezactivează</button>' : "") + "</p>" +
+      (me.external ? "" : '<h4>Certificatul firmei</h4><p class="muted">Se instalează o dată pe fiecare calculator din birou, ca browserul să nu mai avertizeze. <a href="/ca.crt">Descarcă certificatul</a></p>'),
       '<button type="button" data-x="out" class="danger" style="margin-right:auto">Ieșire din cont</button><button type="button" data-x="no">Închide</button>');
     m.addEventListener("click", function (e) {
       var x = e.target.dataset.x;

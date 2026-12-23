@@ -8,7 +8,6 @@ copiile de siguranță se fac în dosarul ales de administrator (copii.py).
 
 import ipaddress
 import json
-import re
 import threading
 import time
 
@@ -123,8 +122,7 @@ def login_page(request: Request):
     if not external(request):
         return FileResponse(STATIC_DIR / "login.html")
     h = (STATIC_DIR / "login.html").read_text(encoding="utf-8")         # din internet codul se cere de la început
-    h = h.replace('maxlength="7" hidden>', 'maxlength="7" required>')
-    return HTMLResponse(re.sub(r'<p class="login-foot">.*?</p>', '<p class="login-foot">Din afara biroului intră doar conturile cu 2FA activat.</p>', h))
+    return HTMLResponse(h.replace('maxlength="7" hidden>', 'maxlength="7" required>'))
 
 
 @app.get("/favicon.ico", include_in_schema=False)
