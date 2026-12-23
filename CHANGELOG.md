@@ -1,5 +1,8 @@
 # Noutăți eSurvey Dosare
 
+## 1.3.1 — starea copiilor pentru Server Manager
+- Istoricul copiilor și al restaurărilor (ultimele 200) se scrie în `data\backup_history.json`, iar programul are în `config.json` și câmpurile `time` și `changed`, ca la AI Hub. Server Manager le citește pentru alerte. Copiile se fac la fel ca înainte.
+
 ## 1.3.0 — copia de siguranță cuprinde toată aplicația
 - **Conținut complet:** fiecare copie (`.esdos`) are datele cu tot istoricul lor, conturile cu 2FA, setările, jurnalul și certificatele.
 - **Criptată cu parola ta**, aleasă la Administrare → Copii de siguranță. Fără parolă, copia nu se poate deschide.

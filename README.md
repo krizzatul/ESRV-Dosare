@@ -45,6 +45,11 @@ redirecționează în router.
   de backup a SQLite, conturile, setările, jurnalul, certificatele), criptat cu parola (scrypt + AES-256-GCM). Secretele
   DPAPI sunt decriptate în arhivă și criptate din nou la restaurare. Aplicația rulează ca LOCAL SERVICE: dosarul trebuie
   să fie pe un disc al serverului, nu în rețea.
+- **Pentru Server Manager** (doar citire): `data\backup_history.json` e o listă, cea mai nouă prima, cu `id`, `kind`
+  (`copie`/`restaurare`), `status` (`running`/`ok`/`error`), `time` (ISO, ora locală), `ts` (secunde Unix), `error`, `file`,
+  `size` (octeți), `trigger` (`program`/`manual`), `slot` (ora programată) și `tries`. Programul e în `data\config.json` →
+  `backup`: `enabled`, `time` (prima oră), `times`, `days` (0 = luni), `dest`, `keep`, `changed` (secunde Unix).
+  Un eșec se reia la 15 minute până reușește.
 - **După reinstalarea Windows-ului:** instalezi aplicația, creezi un administrator temporar, apoi Administrare → Copii de
   siguranță → Restaurează dintr-o copie. Portul rămâne cel al instalării noi; accesul din internet îl reactivează Server
   Manager. Proba rulează la fiecare modificare, pe două calculatoare Windows (`tools/proba_windows.py`).
