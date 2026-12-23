@@ -116,50 +116,47 @@
     });
   }
 
-  // ---------------------------------------------------------------- istoricul versiunilor
-  function openHistory() {
-    var admin = me.role === "admin";
-    var m = modal("Istoric", '<p class="muted">Se încarcă…</p>', '<button type="button" data-x="no">Închide</button>', "wide");
-    m.addEventListener("click", function (e) { if (e.target.dataset.x === "no") m.remove(); });
-    api("/api/istoric").then(function (d) {
-      var cur = window.DOSARE.rev;
-      $(".mb", m).innerHTML =
-        '<p class="muted" style="margin-top:0">Fiecare salvare devine o versiune nouă. Versiunile mai vechi de 14 zile se păstrează câte una pe zi. ' +
-        (admin ? "Poți descărca sau restaura orice versiune; restaurarea face o versiune nouă, nu șterge nimic." : "Un administrator poate restaura o versiune mai veche.") + "</p>" +
-        '<table class="dlist"><thead><tr><th>Versiune</th><th>Data</th><th>Cine</th><th>Ce s-a schimbat</th>' + (admin ? "<th></th>" : "") + "</tr></thead><tbody>" +
-        d.versiuni.map(function (v) {
-          return "<tr><td>v" + v.rev + (v.rev === cur ? ' <span class="pill">curentă</span>' : "") + "</td><td>" + esc(when(v.ts)) + "</td><td>" + esc(v.user) + "</td><td>" +
-            esc([v.nota, v.schimbari].filter(Boolean).join(" · ") || "—") + "</td>" +
-            (admin ? '<td class="act"><a href="/api/istoric/' + v.rev + '" download>Descarcă</a>' + (v.rev === cur ? "" : ' <button type="button" data-rev="' + v.rev + '">Restaurează</button>') + "</td>" : "") + "</tr>";
-        }).join("") + "</tbody></table>" +
-        '<p class="muted">Copii zilnice pe server (data\\copii): ' + (d.copii.length ? d.copii.length + ", ultima " + esc(d.copii[0].name) : "încă niciuna") +
-        '. Intră și în copia de siguranță din Server Manager. <a href="/api/export" download>Descarcă datele de acum (JSON)</a></p>';
-    }, function (e) { $(".mb", m).innerHTML = '<p class="dnote">' + esc(e.message) + "</p>"; });
-    m.addEventListener("click", function (e) {
-      var b = e.target.closest("[data-rev]"); if (!b) return;
-      var rev = +b.dataset.rev;
-      askCode("Readuci datele la versiunea <b>v" + rev + "</b>. Ce s-a salvat după ea rămâne în istoric și poate fi readus.").then(function (code) {
-        if (code === null) return;
-        post("/api/istoric/" + rev + "/restaurare", { code: code }).then(function (r) {
-          m.remove(); toast("Datele au fost readuse la v" + rev + " (versiune nouă: v" + r.rev + ")."); window.DOSARE.reload();
-        }, function (err) { toast(err.message, true); });
-      });
-    });
-  }
-
   // ---------------------------------------------------------------- administrare
   function openAdmin(tab) {
-    var m = modal("Administrare", '<div class="dtabs"><a data-t="users">Utilizatori</a><a data-t="backup">Copii de siguranță</a><a data-t="import">Import date</a><a data-t="audit">Jurnal</a></div><div id="adm"></div>',
+    var m = modal("Administrare", '<div class="dtabs"><a data-t="users">Utilizatori</a><a data-t="istoric">Istoric</a><a data-t="backup">Copii de siguranță</a><a data-t="import">Import date</a><a data-t="audit">Jurnal</a></div><div id="adm"></div>',
       '<button type="button" data-x="no">Închide</button>', "wide");
     function show(t) {
       m.querySelectorAll("[data-t]").forEach(function (a) { a.classList.toggle("on", a.dataset.t === t); });
-      ({ users: admUsers, backup: admBackup, import: admImport, audit: admAudit })[t]($("#adm", m));
+      ({ users: admUsers, istoric: admHistory, backup: admBackup, import: admImport, audit: admAudit })[t]($("#adm", m));
     }
     m.addEventListener("click", function (e) {
       if (e.target.dataset.x === "no") m.remove();
       var t = e.target.closest("[data-t]"); if (t) show(t.dataset.t);
     });
     show(tab || "users");
+  }
+
+  function admHistory(el) {
+    el.innerHTML = '<p class="muted">Se încarcă…</p>';
+    api("/api/istoric").then(function (d) {
+      var cur = window.DOSARE.rev;
+      el.innerHTML = '<p class="muted" style="margin-top:0">Fiecare salvare devine o versiune nouă. Versiunile mai vechi de 14 zile se păstrează câte una pe zi. ' +
+        "Poți descărca sau restaura orice versiune; restaurarea face o versiune nouă, nu șterge nimic.</p>" +
+        '<table class="dlist"><thead><tr><th>Versiune</th><th>Data</th><th>Cine</th><th>Ce s-a schimbat</th><th></th></tr></thead><tbody>' +
+        d.versiuni.map(function (v) {
+          return "<tr><td>v" + v.rev + (v.rev === cur ? ' <span class="pill">curentă</span>' : "") + "</td><td>" + esc(when(v.ts)) + "</td><td>" + esc(v.user) + "</td><td>" +
+            esc([v.nota, v.schimbari].filter(Boolean).join(" · ") || "—") + '</td><td class="act"><a href="/api/istoric/' + v.rev + '" download>Descarcă</a>' +
+            (v.rev === cur ? "" : ' <button type="button" data-rev="' + v.rev + '">Restaurează</button>') + "</td></tr>";
+        }).join("") + "</tbody></table>" +
+        '<p class="muted">Copii zilnice pe server (data\\copii): ' + (d.copii.length ? d.copii.length + ", ultima " + esc(d.copii[0].name) : "încă niciuna") +
+        '. <a href="/api/export" download>Descarcă datele de acum (JSON)</a></p>';
+      $("table", el).addEventListener("click", function (e) {
+        var b = e.target.closest("[data-rev]"); if (!b) return;
+        var rev = +b.dataset.rev;
+        askCode("Readuci datele la versiunea <b>v" + rev + "</b>. Ce s-a salvat după ea rămâne în istoric și poate fi readus.").then(function (code) {
+          if (code === null) return;
+          post("/api/istoric/" + rev + "/restaurare", { code: code }).then(function (r) {
+            toast("Datele au fost readuse la v" + rev + " (versiune nouă: v" + r.rev + ").");
+            window.DOSARE.reload().then(function () { if (el.isConnected) admHistory(el); });
+          }, function (err) { toast(err.message, true); });
+        });
+      });
+    }, function (e) { el.innerHTML = '<p class="dnote">' + esc(e.message) + "</p>"; });
   }
 
   function admUsers(el) {
@@ -308,7 +305,6 @@
       $("#dbar-who").textContent = me.name || me.user;
       $("#dbar-adm").hidden = me.role !== "admin";
       $("#dbar-cont").addEventListener("click", openAccount);
-      $("#dbar-ist").addEventListener("click", openHistory);
       $("#dbar-adm").addEventListener("click", function () { openAdmin(this.classList.contains("alert") ? "backup" : "users"); });
       backupMark(me.backup_error);
       if (me.backup_error) toast("Copia de siguranță nu a reușit. Vezi Administrare → Copii de siguranță.", true);

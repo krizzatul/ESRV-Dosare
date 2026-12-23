@@ -1,5 +1,8 @@
 # Noutăți eSurvey Dosare
 
+## 1.1.1 — Istoricul la Administrare
+- **Istoric** s-a mutat din bara de sus în Administrare. Lista versiunilor și descărcarea tuturor datelor sunt acum doar pentru administratori.
+
 ## 1.1.0 — alegi unde și când se face copia de siguranță
 - **Administrare → Copii de siguranță**: alegi dosarul de pe server (de preferat pe alt disc), una sau mai multe ore, zilele și câte copii se păstrează. Există și butonul „Fă o copie acum”.
 - Fiecare copie e verificată după scriere. Dacă serverul era oprit la ora aleasă, copia se face la pornire.

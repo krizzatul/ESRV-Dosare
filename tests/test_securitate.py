@@ -55,6 +55,8 @@ def test_utilizatorul_nu_vede_administrarea(user):
     assert user.post("/api/import", content=b"{}").status_code == 403
     assert user.post("/api/istoric/1/restaurare", json={}).status_code == 403
     assert user.get("/api/istoric/1").status_code == 403
+    assert user.get("/api/istoric").status_code == 403
+    assert user.get("/api/export").status_code == 403
 
 
 def test_antete_de_securitate(anon):

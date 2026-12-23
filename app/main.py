@@ -306,7 +306,7 @@ async def api_state_save(request: Request, s=Depends(require_user)):
 
 
 @app.get("/api/istoric")
-def api_history(s=Depends(require_user)):
+def api_history(s=Depends(require_admin)):
     return {"versiuni": store.history(300), "copii": store.copies()}
 
 
@@ -334,7 +334,7 @@ async def api_history_restore(rev: int, request: Request, s=Depends(require_admi
 
 
 @app.get("/api/export")
-def api_export(s=Depends(require_user)):
+def api_export(s=Depends(require_admin)):
     rev, state = store.current()
     audit(s["user"], "export date", f"v{rev}", s["ip_now"])
     return Response(json.dumps({"rev": rev, "state": state}, ensure_ascii=False), media_type="application/json",
