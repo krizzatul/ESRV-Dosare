@@ -40,3 +40,64 @@ jobs:
       - name: Analiză statică (doar gravitate mare)
         if: matrix.os == 'ubuntu-latest'
         run: bandit -q -r app -lll -iii
+
+  # Restaurarea după reinstalarea Windows-ului: copia făcută pe un calculator se readuce pe altul (date inventate)
+  windows-vechi:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Instalare reală (instalare.ps1, sarcina Windows sub LOCAL SERVICE)
+        shell: powershell
+        env:
+          DOSARE_ADMIN_PASSWORD: Parola-Test-12345
+        run: |
+          New-Item -ItemType Directory C:\eSurveyDosare | Out-Null
+          Copy-Item -Recurse "$env:GITHUB_WORKSPACE\*" C:\eSurveyDosare
+          python -m pip install -q pyotp
+          powershell -ExecutionPolicy Bypass -File C:\eSurveyDosare\instalare.ps1 -Python (Get-Command python).Source -Admin sef
+          exit $LASTEXITCODE
+      - name: Proba
+        run: python tools/proba_windows.py vechi C:\proba
+      - name: Jurnalul aplicației, la eroare
+        if: failure()
+        shell: powershell
+        run: Get-Content C:\eSurveyDosare\data\dosare.log, C:\eSurveyDosare\data\crash.log -ErrorAction SilentlyContinue
+      - uses: actions/upload-artifact@v4
+        with:
+          name: copie
+          path: C:\proba
+          retention-days: 1
+
+  windows-nou:
+    needs: windows-vechi
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/download-artifact@v4
+        with:
+          name: copie
+          path: C:\proba
+      - name: Instalare reală (instalare.ps1, sarcina Windows sub LOCAL SERVICE)
+        shell: powershell
+        env:
+          DOSARE_ADMIN_PASSWORD: Parola-Test-12345
+        run: |
+          New-Item -ItemType Directory C:\eSurveyDosare | Out-Null
+          Copy-Item -Recurse "$env:GITHUB_WORKSPACE\*" C:\eSurveyDosare
+          python -m pip install -q pyotp
+          powershell -ExecutionPolicy Bypass -File C:\eSurveyDosare\instalare.ps1 -Python (Get-Command python).Source -Admin temporar
+          exit $LASTEXITCODE
+      - name: Proba
+        run: python tools/proba_windows.py nou C:\proba
+      - name: Jurnalul aplicației, la eroare
+        if: failure()
+        shell: powershell
+        run: Get-Content C:\eSurveyDosare\data\dosare.log, C:\eSurveyDosare\data\crash.log -ErrorAction SilentlyContinue

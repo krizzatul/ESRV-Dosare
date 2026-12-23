@@ -79,6 +79,7 @@
   function poll() {
     if (document.hidden || D.saving || !D.me) return;
     api("/api/state/rev").then(function (r) {
+      if (r.backup_error !== undefined && window.DOSARE_CONT) window.DOSARE_CONT.backup(r.backup_error);
       if (r.rev <= D.rev || D.saving) return;
       banner.innerHTML = "";
       var t = document.createElement("span");

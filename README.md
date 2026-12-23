@@ -40,9 +40,14 @@ redirecționează în router.
 
 - `data\dosare.db` (SQLite): toate versiunile datelor. Fiecare salvare din pagină e o versiune nouă; după 14 zile
   rămâne câte una pe zi. Se restaurează din Administrare → **Istoric**.
-- **Copii de siguranță programate** (Administrare → Copii de siguranță, `app/copii.py`): dosarul, orele, zilele și numărul de
-  copii le alege administratorul. Fișierele `dosare_backup_*.json.gz` se readuc din Import date. Aplicația rulează ca
-  LOCAL SERVICE: dosarul trebuie să fie pe un disc al serverului, nu în rețea.
+- **Copii de siguranță** (Administrare → Copii de siguranță, `app/copii.py` și `app/arhiva.py`): dosarul, orele, zilele,
+  parola și numărul de copii le alege administratorul. Un fișier `.esdos` are tot dosarul `data` (baza copiată cu funcția
+  de backup a SQLite, conturile, setările, jurnalul, certificatele), criptat cu parola (scrypt + AES-256-GCM). Secretele
+  DPAPI sunt decriptate în arhivă și criptate din nou la restaurare. Aplicația rulează ca LOCAL SERVICE: dosarul trebuie
+  să fie pe un disc al serverului, nu în rețea.
+- **După reinstalarea Windows-ului:** instalezi aplicația, creezi un administrator temporar, apoi Administrare → Copii de
+  siguranță → Restaurează dintr-o copie. Portul rămâne cel al instalării noi; accesul din internet îl reactivează Server
+  Manager. Proba rulează la fiecare modificare, pe două calculatoare Windows (`tools/proba_windows.py`).
 - Server Manager include datele aplicației în copia de siguranță criptată (Backup → Copia setărilor).
 - Salvările simultane se combină pe înregistrări (după `id`): fiecare păstrează ce a schimbat; aceeași înregistrare
   schimbată de doi oameni o ia pe cea salvată ultima; o înregistrare ștearsă de unul și modificată de altul rămâne.

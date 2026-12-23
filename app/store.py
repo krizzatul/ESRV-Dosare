@@ -223,6 +223,43 @@ def parse_import(raw: bytes) -> dict:
         raise StoreError("Datele din pagină nu pot fi citite.")
 
 
+# ============================================================ copie și înlocuire (folosite de arhiva.py)
+def backup_to(dst) -> None:
+    """Copia bazei prin funcția de backup a SQLite: corectă și dacă se salvează chiar atunci."""
+    with _db() as src:
+        out = sqlite3.connect(dst)
+        try:
+            src.backup(out)
+            out.execute("PRAGMA journal_mode=DELETE")        # un singur fișier, fără -wal lângă el
+        finally:
+            out.close()
+
+
+def replace_from(src_path, user: str, nota: str) -> int:
+    """Pune în locul bazei actuale conținutul lui src_path (tot prin SQLite, într-o singură tranzacție). Ultima versiune
+    se salvează încă o dată, cu un număr mai mare decât oricare de până acum: o pagină rămasă deschisă cu date de dinainte
+    nu poate confunda versiunile."""
+    with _lock:
+        with _db() as c:
+            old_max = c.execute("SELECT COALESCE(MAX(seq), 0) FROM sqlite_sequence").fetchone()[0] or 0
+        src, dst = sqlite3.connect(src_path), sqlite3.connect(DB_FILE, timeout=30)
+        try:
+            src.backup(dst)
+        finally:
+            dst.close()
+            src.close()
+        with _db() as c:
+            row = c.execute("SELECT id, size, data FROM revizii ORDER BY id DESC LIMIT 1").fetchone()
+            seq = c.execute("SELECT COALESCE(MAX(seq), 0) FROM sqlite_sequence").fetchone()[0] or 0
+            rev, state = 0, {}
+            if row:
+                rev, state = max(old_max, seq, row[0]) + 1, _unpack(row[2])
+                c.execute("INSERT INTO revizii (id, ts, user, nota, schimbari, size, data) VALUES (?,?,?,?,?,?,?)",
+                          (rev, datetime.now().isoformat(timespec="seconds"), user, nota[:200], "", row[1], row[2]))
+        _cache.update(rev=rev, state=state)
+        return rev
+
+
 # ============================================================ rărirea versiunilor vechi
 def thin(now: datetime | None = None) -> int:
     """Versiunile mai vechi de 14 zile: rămâne doar ultima din fiecare zi. Cea mai nouă versiune nu se șterge niciodată."""
@@ -246,5 +283,12 @@ def _loop():
         time.sleep(1800)
 
 
+_started = False
+
+
 def start():
+    global _started
+    if _started:
+        return
+    _started = True
     threading.Thread(target=_loop, daemon=True, name="rarire").start()

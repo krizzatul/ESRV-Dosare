@@ -205,24 +205,28 @@
     el.innerHTML = '<p class="muted">Se încarcă…</p>';
     api("/api/admin/backup").then(function (d) {
       var st = d.status || {};
-      el.innerHTML = '<p style="margin-top:0">Alegi unde și când se salvează o copie a tuturor datelor (dosare, programări, evidența lucrărilor, RGI). ' +
+      el.innerHTML = '<p style="margin-top:0">Fiecare copie cuprinde toată aplicația: datele cu tot istoricul lor, conturile (cu 2FA) și setările, criptate cu parola aleasă de tine. ' +
         "Cel mai sigur e pe alt disc decât cel al aplicației.</p>" +
-        (st.error ? '<p class="dnote">Ultima încercare (' + esc(when(st.error_at)) + ") nu a reușit: " + esc(st.error) + "</p>" : "") +
+        (d.alert ? '<p class="dnote">' + esc(d.alert) + (st.error ? " (" + esc(when(st.error_at)) + ")" : "") + "</p>" : "") +
         (d.note ? '<p class="dnote">' + esc(d.note) + "</p>" : "") +
-        (d.same_disk ? '<p class="dnote">Dosarul ales e pe același disc cu datele: dacă se strică discul, se pierd și copiile.</p>' : "") +
+        (d.same_disk ? '<p class="dnote">Dosarul ales e pe același disc cu aplicația (chiar dacă litera diferă): dacă se strică discul, se pierd și copiile.</p>' : "") +
         '<label class="bkon"><input type="checkbox" id="bk-on"' + (d.enabled ? " checked" : "") + "> Fă copii automat</label>" +
         '<div class="frow"><label for="bk-dest">Dosarul de pe server</label><div class="bkdest"><input id="bk-dest" value="' + esc(d.dest) + '" placeholder="ex: E:\\Backup Dosare" autocomplete="off" spellcheck="false"><button type="button" id="bk-browse">Răsfoiește…</button></div></div>' +
         (d.drives.length ? '<p class="bkdrv"><span class="muted">Discuri:</span> ' + d.drives.map(function (x) {
-          return '<button type="button" data-drv="' + esc(x.drive) + '">' + esc(x.drive) + ' <span class="muted">' + size(x.free) + " liber</span></button>"; }).join(" ") + "</p>" : "") +
+          return '<button type="button" data-drv="' + esc(x.drive) + '">' + esc(x.drive) + ' <span class="muted">' + size(x.free) + " liber" + (x.same ? " · același disc cu aplicația" : "") + "</span></button>"; }).join(" ") + "</p>" : "") +
         '<div class="frow">Orele<div id="bk-times"></div></div>' +
         '<div class="frow">Zilele<div class="bkdays">' + ZILE.map(function (z, i) {
           return '<label><input type="checkbox" data-day="' + i + '"' + (d.days.indexOf(i) >= 0 ? " checked" : "") + "> " + z + "</label>"; }).join("") + "</div></div>" +
         '<label class="frow">Câte copii se păstrează (cele mai vechi se șterg singure)<input id="bk-keep" type="number" min="1" max="1000" value="' + d.keep + '" style="width:110px"></label>' +
+        '<div class="grid2"><label class="frow">' + (d.has_passphrase ? "Schimbă parola copiilor (gol = rămâne cea de acum)" : "Parola copiilor (minim 12 caractere)") +
+        '<input id="bk-pw" type="password" autocomplete="new-password"></label><label class="frow">Repetă parola<input id="bk-pw2" type="password" autocomplete="new-password"></label></div>' +
+        '<p class="muted" style="margin-top:0">Notează parola și în afara serverului: fără ea copiile nu se pot deschide. Dacă o schimbi, copiile vechi rămân cu parola veche.</p>' +
         '<p><button type="button" class="primary" id="bk-save">Salvează</button> <button type="button" id="bk-run"' + (d.dest ? "" : " disabled") + ">Fă o copie acum</button></p>" +
         '<p class="muted">Ultima copie: ' + (st.ok ? esc(when(st.ok)) + " · " + esc(st.file) + " (" + size(st.size || 0) + ")" : "încă niciuna") +
         (d.next ? "<br>Următoarea: " + esc(when(d.next)) : "") + (d.dest ? "<br>Copii în dosar: " + d.files.length : "") + "</p>" +
-        '<p class="muted">O copie se readuce din <b>Import date</b>. Fișierele nu sunt criptate și conțin datele clienților, deci nu alege un dosar partajat. ' +
-        "Conturile aplicației nu intră aici; ele sunt în copia setărilor din Server Manager.</p>";
+        (d.old_files ? '<p class="muted">Mai sunt ' + d.old_files + " copii vechi, necriptate (.json.gz)." + (d.files.length ? ' <button type="button" class="danger" id="bk-old">Șterge copiile necriptate</button>' : " Le poți șterge după prima copie criptată.") + "</p>" : "") +
+        '<h4>Restaurare</h4><p class="muted" style="margin-top:0">Readuce toată aplicația dintr-o copie .esdos, de exemplu după reinstalarea serverului. Datele de acum se păstrează deoparte.</p>' +
+        '<p><button type="button" id="bk-restore">Restaurează dintr-o copie…</button></p>';
       var times = d.times.slice(), box = $("#bk-times", el);
       function read() { times = Array.prototype.map.call(box.querySelectorAll("input"), function (i) { return i.value; }); }
       function draw() {
@@ -247,64 +251,113 @@
       $("#bk-save", el).addEventListener("click", function () {
         read();
         var body = { enabled: $("#bk-on", el).checked, dest: $("#bk-dest", el).value, times: times, keep: +$("#bk-keep", el).value,
-          days: Array.prototype.map.call(el.querySelectorAll("[data-day]:checked"), function (x) { return +x.dataset.day; }) };
+          days: Array.prototype.map.call(el.querySelectorAll("[data-day]:checked"), function (x) { return +x.dataset.day; }), passphrase: $("#bk-pw", el).value };
+        if (body.passphrase !== $("#bk-pw2", el).value) return toast("Parolele copiilor nu coincid.", true);
         askCode(body.enabled ? "Copiile se vor face automat în <b>" + esc(body.dest) + "</b>." : "Copiile automate vor fi oprite.").then(function (code) {
           if (code === null) return;
           body.code = code;
-          post("/api/admin/backup", body).then(function () { backupMark(""); toast("Salvat."); admBackup(el); }, function (e) { toast(e.message, true); });
+          post("/api/admin/backup", body).then(function () { toast("Salvat."); admBackup(el); }, function (e) { toast(e.message, true); });
+        });
+      });
+      backupMark(d.alert);
+      $("#bk-restore", el).addEventListener("click", function () { openRestore(d.dest); });
+      if ($("#bk-old", el)) $("#bk-old", el).addEventListener("click", function () {
+        askCode("Ștergi definitiv " + d.old_files + " copii necriptate din <b>" + esc(d.dest) + "</b>. Întâi verific că ultima copie criptată se deschide.").then(function (code) {
+          if (code === null) return;
+          post("/api/admin/backup/sterge-vechi", { code: code }).then(function (r) { toast("Șterse: " + r.n + "."); admBackup(el); }, function (e) { toast(e.message, true); });
         });
       });
       $("#bk-run", el).addEventListener("click", function () {
         this.disabled = true;
-        post("/api/admin/backup/run").then(function (r) { backupMark(""); toast("Copie făcută: " + r.file); admBackup(el); }, function (e) { toast(e.message, true); admBackup(el); });
+        post("/api/admin/backup/run").then(function (r) { toast("Copie făcută și verificată: " + r.file); admBackup(el); }, function (e) { toast(e.message, true); admBackup(el); });
       });
     }, function (e) { el.innerHTML = '<p class="dnote">' + esc(e.message) + "</p>"; });
   }
+  // Restaurarea completă: alegi copia, îi scrii parola, vezi ce conține, apoi confirmi.
+  function openRestore(start) {
+    var m = modal("Restaurează dintr-o copie", '<div class="fpath" id="rs-path"></div><div class="flist" id="rs-list"></div>' +
+      '<label class="frow">Parola copiei<input id="rs-pw" type="password" autocomplete="off"></label><div id="rs-info"></div>',
+      '<button type="button" data-x="no">Anulează</button><button type="button" data-x="check" disabled>Verifică</button><button type="button" class="danger" data-x="go" disabled>Restaurează</button>');
+    var dir = "", name = "", list = $("#rs-list", m), info = $("#rs-info", m), check = $('[data-x="check"]', m), goBtn = $('[data-x="go"]', m);
+    function reset() { info.innerHTML = ""; goBtn.disabled = true; }
+    folderList(m, $("#rs-path", m), list, start, true, function (path) { dir = path; name = ""; check.disabled = true; reset(); },
+      function (f, btn) { name = f; check.disabled = false; reset(); list.querySelectorAll("button").forEach(function (b) { b.classList.toggle("on", b === btn); }); $("#rs-pw", m).focus(); });
+    $("#rs-pw", m).addEventListener("input", reset);
+    m.addEventListener("click", function (e) {
+      var x = e.target.dataset.x; if (!x) return;
+      var body = { dir: dir, name: name, passphrase: $("#rs-pw", m).value };
+      if (x === "no") m.remove();
+      if (x === "check") {
+        check.disabled = true; info.innerHTML = '<p class="muted">Se verifică…</p>';
+        post("/api/admin/backup/verifica", body).then(function (r) {
+          var c = r.counts || {};
+          info.innerHTML = '<p class="dok">Copia e bună. Făcută la ' + esc(when(r.created)) + " cu versiunea " + esc(r.version) + ": " + (c.dosare || 0) + " dosare OCPI, " +
+            (c.programari || 0) + " programări, " + (c.cp || 0) + " în evidența lucrărilor, " + (c.registru || 0) + " în RGI, " + r.revizii + " versiuni în istoric. Conturi: " +
+            esc((r.accounts || []).join(", ")) + ".</p>" + ((r.warnings || []).length ? '<p class="dnote">' + esc(r.warnings.join("; ")) + "</p>" : "");
+          goBtn.disabled = false;
+        }, function (err) { info.innerHTML = '<p class="dnote">' + esc(err.message) + "</p>"; }).finally(function () { check.disabled = !name; });
+      }
+      if (x === "go") askCode("Înlocuiești <b>toate</b> datele, conturile și setările de acum cu cele din <b>" + esc(name) + "</b>. Cele de acum rămân pe server, în data\\inainte_de_restaurare. " +
+        "Toți se autentifică din nou, cu conturile din copie.").then(function (code) {
+        if (code === null) return;
+        body.code = code; goBtn.disabled = check.disabled = true; info.innerHTML = '<p class="muted">Se restaurează… nu închide pagina.</p>';
+        post("/api/admin/backup/restaurare", body).then(function () {
+          info.innerHTML = '<p class="dok">Restaurat. Aplicația repornește, apoi te autentifici cu un cont din copie.</p>';
+          setTimeout(function () { location.href = "/login"; }, 6000);
+        }, function (err) { info.innerHTML = '<p class="dnote">' + esc(err.message) + "</p>"; check.disabled = false; });
+      });
+    });
+  }
+
+  function joinPath(a, b) { return !a ? b : a + (/[\\/]$/.test(a) ? "" : a.charAt(0) === "/" ? "/" : "\\") + b; }
+  // Lista dosarelor de pe server, folosită la alegerea destinației și la restaurare (atunci arată și copiile).
+  function folderList(m, pathEl, list, start, files, onPath, onFile) {
+    function go(path, first) {
+      post("/api/admin/backup/foldere", { path: path }).then(function (r) {
+        pathEl.textContent = r.path || "Discurile serverului";
+        list.textContent = "";
+        function row(text, cls, fn) {
+          var b = document.createElement("button");
+          b.type = "button"; b.className = cls; b.textContent = text;
+          b.addEventListener("click", function () { fn(b); });
+          list.appendChild(b);
+        }
+        if (r.parent !== null) row("↑ Înapoi", "up", function () { go(r.parent); });
+        if (files) r.files.forEach(function (f) { row(f.name + " · " + size(f.size), "file", function (b) { onFile(f.name, b); }); });
+        r.dirs.forEach(function (n) { row(files ? "📁 " + n : n, "", function () { go(joinPath(r.path, n)); }); });
+        if (!r.dirs.length && !(files && r.files.length)) { var e = document.createElement("p"); e.className = "muted"; e.textContent = files ? "Nicio copie .esdos aici." : "Niciun subdosar."; list.appendChild(e); }
+        list.scrollTop = 0;
+        onPath(r.path);
+      }, function (e) { if (first) go(""); else toast(e.message, true); });      // dosarul nu există încă: pornim de la discuri
+    }
+    go((start || "").trim(), true);
+  }
+
   // Alege un dosar de pe server (nu de pe calculatorul de pe care te uiți).
   function pickFolder(start, done) {
     var m = modal("Alege dosarul de pe server", '<div class="fpath" id="fp-path"></div><div class="flist" id="fp-list"></div>' +
       '<div class="frow"><label for="fp-new">Dosar nou aici (opțional; se creează la salvare)</label><input id="fp-new" placeholder="ex: Backup Dosare" autocomplete="off"></div>',
       '<button type="button" data-x="no">Anulează</button><button type="button" class="primary" data-x="ok" disabled>Alege acest dosar</button>');
     var cur = "";
-    function join(a, b) { return !a ? b : a + (/[\\/]$/.test(a) ? "" : a.charAt(0) === "/" ? "/" : "\\") + b; }
-    function go(path, first) {
-      post("/api/admin/backup/foldere", { path: path }).then(function (r) {
-        cur = r.path;
-        $("#fp-path", m).textContent = cur || "Discurile serverului";
-        $('[data-x="ok"]', m).disabled = !cur;
-        var list = $("#fp-list", m);
-        list.textContent = "";
-        function row(text, target, up) {
-          var b = document.createElement("button");
-          b.type = "button"; b.className = up ? "up" : ""; b.textContent = text;
-          b.addEventListener("click", function () { go(target); });
-          list.appendChild(b);
-        }
-        if (r.parent !== null) row("↑ Înapoi", r.parent, true);
-        r.dirs.forEach(function (n) { row(n, join(cur, n)); });
-        if (!r.dirs.length) { var e = document.createElement("p"); e.className = "muted"; e.textContent = "Niciun subdosar."; list.appendChild(e); }
-        list.scrollTop = 0;
-      }, function (e) { if (first) go(""); else toast(e.message, true); });      // dosarul scris nu există încă: pornim de la discuri
-    }
+    folderList(m, $("#fp-path", m), $("#fp-list", m), start, false, function (path) { cur = path; $('[data-x="ok"]', m).disabled = !cur; });
     m.addEventListener("click", function (e) {
       var x = e.target.dataset.x; if (!x) return;
       var n = $("#fp-new", m).value.trim();
       if (x === "ok" && /[\\/:*?"<>|]/.test(n)) return toast('Numele dosarului nu poate conține \\ / : * ? " < > |', true);
       m.remove();
-      if (x === "ok") done(n ? join(cur, n) : cur);
+      if (x === "ok") done(n ? joinPath(cur, n) : cur);
     });
-    go(start.trim(), true);
   }
 
   function backupMark(err) {
     var b = $("#dbar-adm");
     b.classList.toggle("alert", !!err);
-    b.title = err ? "Copia de siguranță nu a reușit" : "";
+    b.title = err || "";
   }
 
   function admImport(el) {
-    el.innerHTML = '<p style="margin-top:0">Încarcă pagina <b>Dosare OCPI</b> salvată din Claude (fișierul .html, cu toate datele în ea), un export JSON sau o copie de siguranță (.json.gz) din această aplicație. ' +
-      "Datele încărcate devin versiunea curentă; cele de acum rămân în <b>Istoric</b> și pot fi readuse oricând.</p>" +
+    el.innerHTML = '<p style="margin-top:0">Încarcă pagina <b>Dosare OCPI</b> salvată din Claude (fișierul .html, cu toate datele în ea), un export JSON sau o copie veche (.json.gz) din această aplicație. ' +
+      "Datele încărcate devin versiunea curentă; cele de acum rămân în <b>Istoric</b> și pot fi readuse oricând. Copiile criptate (.esdos) se readuc din <b>Copii de siguranță</b>.</p>" +
       '<p><input type="file" id="impf" accept=".html,.htm,.json,.gz"></p><p><button type="button" class="primary" id="impgo" disabled>Importă</button></p><div id="impres"></div>';
     var f = $("#impf", el), go = $("#impgo", el);
     f.addEventListener("change", function () { go.disabled = !f.files.length; });
@@ -345,7 +398,7 @@
       $("#dbar-cont").addEventListener("click", openAccount);
       $("#dbar-adm").addEventListener("click", function () { openAdmin(this.classList.contains("alert") ? "backup" : "users"); });
       backupMark(me.backup_error);
-      if (me.backup_error) toast("Copia de siguranță nu a reușit. Vezi Administrare → Copii de siguranță.", true);
+      if (me.backup_error) toast(me.backup_error + " Vezi Administrare → Copii de siguranță.", true);
       if (me.needs_2fa_setup) setup2fa(true);
       else if (me.public && !me.totp && !me.external) {
         var b = $("#dbanner");
@@ -355,11 +408,12 @@
         b.appendChild(x); b.hidden = false;
       }
     },
+    backup: backupMark,
     noData: function () {
       if (me.role === "admin") {
-        var m = modal("Bun venit în eSurvey Dosare", '<p style="margin-top:0">Aplicația nu are încă date. Importă pagina <b>Dosare OCPI</b> salvată din Claude: toate dosarele, programările, evidența lucrărilor și RGI-ul trec aici.</p>',
-          '<button type="button" data-x="no">Mai târziu</button><button type="button" class="primary" data-x="imp">Importă date</button>');
-        m.addEventListener("click", function (e) { var x = e.target.dataset.x; if (x) m.remove(); if (x === "imp") openAdmin("import"); });
+        var m = modal("Bun venit în eSurvey Dosare", '<p style="margin-top:0">Aplicația nu are încă date. Importă pagina <b>Dosare OCPI</b> salvată din Claude: toate dosarele, programările, evidența lucrărilor și RGI-ul trec aici. Dacă ai reinstalat serverul, restaurează ultima copie de siguranță.</p>',
+          '<button type="button" data-x="no">Mai târziu</button><button type="button" data-x="rest">Restaurează o copie</button><button type="button" class="primary" data-x="imp">Importă date</button>');
+        m.addEventListener("click", function (e) { var x = e.target.dataset.x; if (x) m.remove(); if (x === "imp") openAdmin("import"); if (x === "rest") openRestore(""); });
       } else toast("Aplicația nu are încă date: un administrator trebuie să le importe.", true);
     },
     toast: toast

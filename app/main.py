@@ -9,6 +9,8 @@ copiile de siguranță se fac în dosarul ales de administrator (copii.py).
 import ipaddress
 import json
 import re
+import threading
+import time
 
 import pyotp
 from fastapi import Depends, FastAPI, Request
@@ -212,7 +214,6 @@ _pending_2fa: dict = {}
 @app.post("/api/me/2fa/begin")
 async def api_me_2fa_begin(request: Request, s=Depends(require_user)):
     """Activare sau mutare pe alt telefon. La mutare: parola și codul de pe telefonul actual."""
-    import time
     d = await _body(request)
     u = auth.get_users().get(s["user"], {})
     if u.get("totp"):
@@ -231,7 +232,6 @@ async def api_me_2fa_begin(request: Request, s=Depends(require_user)):
 
 @app.post("/api/me/2fa/confirm")
 async def api_me_2fa_confirm(request: Request, s=Depends(require_user)):
-    import time
     d = await _body(request)
     secret, t0 = _pending_2fa.get(s["token"], (None, 0))
     if not secret or time.time() - t0 > 600:
@@ -282,7 +282,7 @@ async def api_state(s=Depends(require_user)):
 
 @app.get("/api/state/rev")
 def api_state_rev(s=Depends(require_user)):
-    return store.info()
+    return {**store.info(), **({"backup_error": copii.alert()} if s["role"] == "admin" else {})}
 
 
 @app.put("/api/state")
@@ -460,6 +460,43 @@ async def api_backup_browse(request: Request, s=Depends(require_admin)):
         _err(e)
 
 
+@app.post("/api/admin/backup/sterge-vechi")
+async def api_backup_delete_old(request: Request, s=Depends(require_admin)):
+    d = await _body(request)
+    _need_code(s, d, "ștergere copii necriptate")
+    try:
+        n = await run_in_threadpool(copii.delete_old)
+    except (copii.BackupError, OSError) as e:
+        _err(e)
+    audit(s["user"], "ștergere copii necriptate", f"{n} fișiere", s["ip_now"])
+    return {"ok": True, "n": n}
+
+
+@app.post("/api/admin/backup/verifica")
+async def api_backup_inspect(request: Request, s=Depends(require_admin)):
+    d = await _body(request)
+    try:
+        return await run_in_threadpool(copii.inspect, str(d.get("dir", "")), str(d.get("name", "")), str(d.get("passphrase", "")))
+    except copii.BackupError as e:
+        _err(e)
+
+
+@app.post("/api/admin/backup/restaurare")
+async def api_backup_restore(request: Request, s=Depends(require_admin)):
+    """Înlocuiește tot (date, istoric, conturi, setări) cu ce e în copie. Toți se autentifică din nou."""
+    d = await _body(request)
+    _need_code(s, d, "restaurare copie")
+    name = str(d.get("name", ""))
+    try:
+        r = await run_in_threadpool(copii.restore, str(d.get("dir", "")), name, str(d.get("passphrase", "")), s["user"])
+    except copii.BackupError as e:
+        audit(s["user"], "restaurare copie", f"{name[:80]}: {e}", s["ip_now"], ok=False)
+        _err(e)
+    audit(s["user"], "restaurare copie", f"{name}: v{r['rev']}; datele de dinainte: {r['aside']}", s["ip_now"])
+    restart_web()
+    return {"ok": True, **r}
+
+
 @app.post("/api/admin/backup/run")
 async def api_backup_run(s=Depends(require_admin)):
     try:
@@ -468,7 +505,7 @@ async def api_backup_run(s=Depends(require_admin)):
         audit(s["user"], "copie de siguranță", str(e), s["ip_now"], ok=False)
         _err(e)
     audit(s["user"], "copie de siguranță", st["file"], s["ip_now"])
-    return {"ok": True, "file": st["file"]}
+    return {"ok": True, "file": st["file"], "encrypted": st["encrypted"]}
 
 
 @app.get("/api/admin/audit")
@@ -521,10 +558,27 @@ def _log_to_file():
     return f
 
 
+_server = None
+_again = False
+
+
+def restart_web():
+    """După restaurare: serverul web se oprește și pornește din nou în același proces, ca să folosească certificatul readus."""
+    global _again
+    if _server is None:
+        return
+    _again = True
+
+    def stop():
+        time.sleep(1.5)                  # răspunsul la cerere pleacă întâi
+        _server.should_exit = True
+    threading.Thread(target=stop, daemon=True).start()
+
+
 def run():
+    global _again
     import faulthandler
     import sys
-    import time
     import traceback
 
     _log_to_file()
@@ -535,6 +589,10 @@ def run():
     for i in range(20):
         try:
             _serve()
+            while _again:
+                _again = False
+                print(time.strftime("%Y-%m-%d %H:%M:%S"), "date restaurate; serverul web pornește din nou")
+                _serve()
             return
         except SystemExit as e:
             print(time.strftime("%Y-%m-%d %H:%M:%S"), f"serverul web s-a oprit (cod {e.code}); reîncerc în 15 s ({i + 1}/20)")
@@ -546,6 +604,7 @@ def run():
 
 
 def _serve():
+    global _server
     import uvicorn
     from . import secretbox
     try:
@@ -562,7 +621,13 @@ def _serve():
         cert, key = tlscert.ensure()     # CA-ul firmei + certificatul serverului (reînnoit singur)
         kwargs.update(ssl_certfile=str(cert), ssl_keyfile=str(key))
     print(f"eSurvey Dosare {VERSION} pornit pe {'https' if CONFIG['tls'] else 'http'}://{CONFIG['host']}:{CONFIG['port']}")
-    uvicorn.run(app, **kwargs)
+    _server = uvicorn.Server(uvicorn.Config(app, **kwargs))
+    try:
+        _server.run()
+        if not _server.started:
+            raise SystemExit(3)
+    finally:
+        _server = None
 
 
 if __name__ == "__main__":

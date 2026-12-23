@@ -56,3 +56,5 @@
 .dmodal .flist button{display:block;width:100%;text-align:left;border:0;background:none;padding:6px 9px}
 .dmodal .flist button:hover{background:var(--accent-soft)}
 .dmodal .flist button.up{color:var(--accent);font-weight:600}.dmodal .flist p{margin:8px 9px}
+.dmodal .flist button.file{font-family:var(--font-data);font-size:.84rem}
+.dmodal .flist button.on{background:var(--accent);color:var(--accent-ink)}

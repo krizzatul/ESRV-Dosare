@@ -1,5 +1,13 @@
 # Noutăți eSurvey Dosare
 
+## 1.3.0 — copia de siguranță cuprinde toată aplicația
+- **Conținut complet:** fiecare copie (`.esdos`) are datele cu tot istoricul lor, conturile cu 2FA, setările, jurnalul și certificatele.
+- **Criptată cu parola ta**, aleasă la Administrare → Copii de siguranță. Fără parolă, copia nu se poate deschide.
+- **Restaurare din aplicație**, și pe un Windows reinstalat: Administrare → Copii de siguranță → Restaurează dintr-o copie. Vezi întâi ce conține. Datele de acum se păstrează în `data\inainte_de_restaurare` (ultimele 3 restaurări), iar dacă ceva nu reușește, se revine la ele.
+- **Avertismente** pentru administratori când o copie nu reușește, întârzie peste 30 de minute, copiile sunt oprite sau nu au parolă. Avertismentul „același disc” vede acum și două partiții ale aceluiași disc.
+- Până alegi parola, programul vechi continuă cu copii necriptate, cu avertisment. După prima copie criptată, cele vechi se pot șterge dintr-un buton.
+- Un dosar de copii cu diacritice în nume nu se mai strică la actualizarea aplicației.
+
 ## 1.2.0 — cereri depuse pe alt nume decât al clientului
 - **Înregistrează:** dacă dosarul a venit deja din eTerra pe alt nume (de exemplu firma proprietară), îl alegi din listă și cele două se unesc. Rămâne clientul tău, cu programarea, adresa și nr. CP legate, iar sub el apare „Cerere pe numele: …”. La fel se întâmplă dacă scrii un număr care există deja în listă.
 - **Import eTerra:** pentru dosarele noi din același UAT și de același tip cu o lucrare depusă și neînregistrată, importul întreabă dacă e acea lucrare, chiar dacă numele diferă.
