@@ -42,8 +42,9 @@ def wipe():
 
 @pytest.fixture
 def app_(users, fresh_db, tmp_path, monkeypatch):
+    u = auth.get_users()                     # citite înainte: pe Windows sunt criptate cu DPAPI-ul adevărat
     windows(monkeypatch, "VECHI")
-    auth._save_users(auth.get_users())
+    auth._save_users(u)
     for n in ("ca.crt", "ca.key", "cert.pem", "key.pem"):
         (DATA_DIR / n).write_text("vechi " + n)
     store.save(0, doc(1), "ana")
