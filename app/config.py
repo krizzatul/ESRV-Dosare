@@ -14,7 +14,6 @@ CONFIG_FILE = DATA_DIR / "config.json"
 USERS_FILE = DATA_DIR / "users.json"
 AUDIT_FILE = DATA_DIR / "audit.log"
 DB_FILE = DATA_DIR / "dosare.db"
-COPII_DIR = DATA_DIR / "copii"
 
 IS_WINDOWS = os.name == "nt"
 VERSION = (BASE_DIR / "VERSION").read_text(encoding="utf-8").strip() if (BASE_DIR / "VERSION").exists() else "0.0.0"
@@ -41,8 +40,6 @@ DEFAULT_CONFIG = {
     "account_max_failures": 10,
     "account_window_minutes": 30,
     "account_lock_minutes": 30,
-    # copiile zilnice ale datelor (data\copii): câte zile se păstrează
-    "copii_zile": 60,
 }
 
 _lock = threading.Lock()

@@ -15,9 +15,9 @@ import threading
 import time
 import zlib
 from contextlib import contextmanager
-from datetime import date, datetime, timedelta
+from datetime import datetime, timedelta
 
-from .config import CONFIG, COPII_DIR, DB_FILE
+from .config import DB_FILE
 
 MAX_STATE = 30 * 1024 * 1024          # documentul întreg, ca JSON
 KEEP_ALL_DAYS = 14
@@ -223,27 +223,7 @@ def parse_import(raw: bytes) -> dict:
         raise StoreError("Datele din pagină nu pot fi citite.")
 
 
-# ============================================================ copii zilnice și rărire
-def daily_copy(day: date | None = None) -> str | None:
-    """data\\copii\\dosare_AAAA-LL-ZZ.json.gz cu versiunea curentă; păstrează ultimele CONFIG['copii_zile'] zile."""
-    day = day or date.today()
-    COPII_DIR.mkdir(parents=True, exist_ok=True)
-    target = COPII_DIR / f"dosare_{day.isoformat()}.json.gz"
-    rev, state = current()
-    if rev and not target.exists():
-        tmp = target.with_suffix(".tmp")
-        tmp.write_bytes(gzip.compress(json.dumps({"rev": rev, "state": state}, ensure_ascii=False).encode()))
-        tmp.replace(target)
-    keep = max(1, int(CONFIG.get("copii_zile") or 60))
-    for p in COPII_DIR.glob("dosare_*.json.gz"):
-        try:
-            if (day - date.fromisoformat(p.name[7:17])).days >= keep:
-                p.unlink()
-        except ValueError:
-            pass
-    return target.name if target.exists() else None
-
-
+# ============================================================ rărirea versiunilor vechi
 def thin(now: datetime | None = None) -> int:
     """Versiunile mai vechi de 14 zile: rămâne doar ultima din fiecare zi. Cea mai nouă versiune nu se șterge niciodată."""
     limit = ((now or datetime.now()) - timedelta(days=KEEP_ALL_DAYS)).isoformat(timespec="seconds")
@@ -260,19 +240,11 @@ def thin(now: datetime | None = None) -> int:
 def _loop():
     while True:
         try:
-            daily_copy()
             thin()
-        except Exception as e:  # noqa: BLE001 — nu oprim aplicația pentru o copie
-            print(time.strftime("%Y-%m-%d %H:%M:%S"), "copia zilnică a eșuat:", e)
+        except Exception as e:  # noqa: BLE001 — nu oprim aplicația pentru atât
+            print(time.strftime("%Y-%m-%d %H:%M:%S"), "rărirea versiunilor a eșuat:", e)
         time.sleep(1800)
 
 
 def start():
-    threading.Thread(target=_loop, daemon=True, name="copii").start()
-
-
-def copies() -> list:
-    try:
-        return [{"name": p.name, "size": p.stat().st_size} for p in sorted(COPII_DIR.glob("dosare_*.json.gz"), reverse=True)]
-    except OSError:
-        return []
+    threading.Thread(target=_loop, daemon=True, name="rarire").start()

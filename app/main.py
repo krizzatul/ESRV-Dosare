@@ -2,7 +2,8 @@
 și numerele CP, și registrul de intrări-ieșiri (RGI).
 
 Rulează pe serverul BLADE, alături de Server Manager și eSurvey AI Hub. Are conturi proprii (parolă; din internet
-parolă și cod 2FA). Datele stau în data\\dosare.db, cu toate versiunile lor, plus o copie zilnică în data\\copii.
+parolă și cod 2FA). Datele stau în data\\dosare.db, cu toate versiunile lor;
+copiile de siguranță se fac în dosarul ales de administrator (copii.py).
 """
 
 import ipaddress
@@ -307,7 +308,7 @@ async def api_state_save(request: Request, s=Depends(require_user)):
 
 @app.get("/api/istoric")
 def api_history(s=Depends(require_admin)):
-    return {"versiuni": store.history(300), "copii": store.copies()}
+    return {"versiuni": store.history(300)}
 
 
 @app.get("/api/istoric/{rev}")

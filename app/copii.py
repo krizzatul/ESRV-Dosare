@@ -1,7 +1,7 @@
 """Copia de siguranță programată: administratorul alege dosarul, orele, zilele și câte copii se păstrează.
 
-E în plus față de copia zilnică din data\\copii (store.daily_copy), care stă pe același disc cu baza de date. Fiecare
-copie e un fișier dosare_backup_AAAA-LL-ZZ_OOMM.json.gz cu datele curente; se readuce din Administrare → Import date.
+Istoricul (toate versiunile) stă pe același disc cu aplicația; copiile de aici sunt pentru un disc stricat. Fiecare copie e
+un fișier dosare_backup_AAAA-LL-ZZ_OOMM.json.gz cu datele curente; se readuce din Administrare → Import date.
 Dacă serverul era oprit la ora aleasă, copia se face la pornire. Starea ultimei copii e în data\\backup.json.
 """
 import gzip

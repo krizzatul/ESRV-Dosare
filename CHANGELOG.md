@@ -1,5 +1,8 @@
 # Noutăți eSurvey Dosare
 
+## 1.1.3 — un singur loc pentru backup
+- Copiile zilnice din `data\copii`, aflate pe același disc cu datele, nu se mai fac. Backup-ul se setează doar din Administrare → Copii de siguranță; Istoricul păstrează în continuare toate versiunile. Copiile deja făcute rămân pe disc și pot fi șterse.
+
 ## 1.1.2 — Răsfoiește la copiile de siguranță
 - Administrare → Copii de siguranță: butonul **Răsfoiește…** arată discurile și dosarele serverului, ca să alegi dosarul fără să-i scrii calea. Poți da și numele unui dosar nou.
 

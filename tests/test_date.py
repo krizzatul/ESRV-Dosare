@@ -1,12 +1,10 @@
-"""Datele tracker-ului: salvare, combinarea salvărilor simultane, istoric, restaurare, import, copii zilnice."""
-import gzip
+"""Datele tracker-ului: salvare, combinarea salvărilor simultane, istoric, restaurare, import."""
 import json
-from datetime import date, datetime, timedelta
+from datetime import datetime, timedelta
 
 import pytest
 
 from app import store
-from app.config import COPII_DIR
 
 D1 = {"id": "d1", "client": "Popescu Ion", "nr": "56612", "stare": "lucru"}
 D2 = {"id": "d2", "client": "Ionescu Maria", "nr": "55135", "stare": "lucru"}
@@ -108,17 +106,6 @@ def test_rarire(db):
         db._cache.update(rev=None)
     assert db.thin() == 2                                    # din aceeași zi veche rămâne una
     assert db.current()[0] == 4                              # cea mai nouă nu se atinge
-
-
-def test_copie_zilnica(db, monkeypatch):
-    db.save(0, doc(), "ana")
-    zi = date(2026, 12, 22)
-    assert db.daily_copy(zi) == "dosare_2026-12-22.json.gz"
-    d = json.loads(gzip.decompress((COPII_DIR / "dosare_2026-12-22.json.gz").read_bytes()))
-    assert d["rev"] == 1 and len(d["state"]["dosare"]) == 2
-    monkeypatch.setitem(store.CONFIG, "copii_zile", 10)
-    db.daily_copy(zi + timedelta(days=10))
-    assert not (COPII_DIR / "dosare_2026-12-22.json.gz").exists()
 
 
 def test_import_din_pagina_html(db):

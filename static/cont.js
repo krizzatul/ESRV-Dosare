@@ -143,8 +143,7 @@
             esc([v.nota, v.schimbari].filter(Boolean).join(" · ") || "—") + '</td><td class="act"><a href="/api/istoric/' + v.rev + '" download>Descarcă</a>' +
             (v.rev === cur ? "" : ' <button type="button" data-rev="' + v.rev + '">Restaurează</button>') + "</td></tr>";
         }).join("") + "</tbody></table>" +
-        '<p class="muted">Copii zilnice pe server (data\\copii): ' + (d.copii.length ? d.copii.length + ", ultima " + esc(d.copii[0].name) : "încă niciuna") +
-        '. <a href="/api/export" download>Descarcă datele de acum (JSON)</a></p>';
+        '<p class="muted">Istoricul stă pe același disc cu aplicația. Copiile pentru alt disc sunt la <b>Copii de siguranță</b>. <a href="/api/export" download>Descarcă datele de acum (JSON)</a></p>';
       $("table", el).addEventListener("click", function (e) {
         var b = e.target.closest("[data-rev]"); if (!b) return;
         var rev = +b.dataset.rev;
