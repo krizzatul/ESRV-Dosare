@@ -1,5 +1,8 @@
 # Noutăți eSurvey Dosare
 
+## 1.4.2 — ștergerea unui răspuns la referat
+- În formularul **Răspuns referat**, un răspuns salvat din greșeală se poate șterge, cu confirmare. Dosarul și celelalte răspunsuri rămân.
+
 ## 1.4.1 — lucrări și în alte județe
 - **Răspuns referat** are acum și oficiul: județul se ia din lucrarea legată sau după UAT (de obicei Constanța) și se poate schimba. Birourile se aleg din lista județului; dacă unul lipsește, se poate scrie.
 - **Verifică online** și Vizualizare arată județul dosarului, nu mereu Constanța.

@@ -690,7 +690,18 @@ function strip(x){return String(x==null?'':x).normalize('NFD').replace(/[̀-ͯ]/
       refPdf(d,z).then(function(){save('Răspunsul la referat a fost generat și salvat la dosarul '+d.nr+'.');},function(e){pb.disabled=false;setStatus((e&&e.message)||'PDF-ul nu a putut fi generat.',true);});};
     var sv=el('button',null,'Salvează');sv.type='button';sv.onclick=function(){if(keep())save('Răspunsul la referat a fost salvat la dosarul '+d.nr+'.');};
     var cx=el('button',null,'Închide');cx.type='button';cx.onclick=function(){refId=null;refDraft=null;render();};
-    bt.appendChild(pb);bt.appendChild(sv);bt.appendChild(cx);w.appendChild(bt);w.appendChild(er);return w;
+    bt.appendChild(pb);bt.appendChild(sv);bt.appendChild(cx);
+    if(old.some(function(q){return q.id===x.id;})){
+      var rd=el('button','danger','Șterge răspunsul');rd.type='button';rd.style.marginLeft='auto';rd.onclick=function(){
+        var no=el('button',null,'Renunță'),yes=el('button','danger','Confirmă ștergerea');no.type=yes.type='button';no.style.marginLeft='auto';
+        no.onclick=function(){bt.removeChild(no);bt.removeChild(yes);bt.appendChild(rd);};
+        yes.onclick=function(){d.referate=(d.referate||[]).filter(function(q){return q.id!==x.id;});
+          if(d.referate.length)refDraft=refCopy(d.referate[d.referate.length-1]);else{delete d.referate;refId=null;refDraft=null;}
+          save('Răspunsul la referat a fost șters de la dosarul '+d.nr+'.');};
+        bt.removeChild(rd);bt.appendChild(no);bt.appendChild(yes);no.focus();};
+      bt.appendChild(rd);
+    }
+    w.appendChild(bt);w.appendChild(er);return w;
   }
   function actePanel(x){
     var d=acteDraft,w=el('div','acte');
