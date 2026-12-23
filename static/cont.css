@@ -44,3 +44,9 @@
 .dlist tr.bad td{color:var(--late)}
 .dlist a{color:var(--accent)}
 .dmodal .pill{display:inline-block;padding:0 7px;border-radius:999px;background:var(--accent-soft);color:var(--accent);font-size:.75rem;font-weight:600}
+.dbar button.alert{border-color:#ff6b61;color:#ffb3ad}
+.dbar button.alert::after{content:" !";font-weight:700}
+.dmodal .bkon{display:flex;gap:8px;align-items:center;font-weight:600}
+.dmodal .bkdrv{margin:0 0 8px;font-size:.86rem}.dmodal .bkdrv button{padding:3px 9px}
+.dmodal .bkt{display:inline-flex;gap:3px;margin:0 8px 4px 0}
+.dmodal .bkdays{display:flex;flex-wrap:wrap;gap:6px 14px;color:var(--ink)}

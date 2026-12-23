@@ -1,0 +1,101 @@
+"""Copia de siguranță programată: setări, program, păstrare, erori și readucerea datelor."""
+import json
+from datetime import datetime
+
+import pytest
+
+from app import copii, store
+from app.config import CONFIG, DATA_DIR
+
+DOC = {"dosare": [{"id": "d1", "client": "Popescu Ion"}], "programari": [], "cp": [], "registru": []}
+OK = {"enabled": True, "times": ["20:00", "13:00"], "days": [0, 1, 2, 3, 4], "keep": 2}
+
+
+@pytest.fixture
+def dest(fresh_db, tmp_path, monkeypatch):
+    monkeypatch.setitem(CONFIG, "backup", {})
+    monkeypatch.setattr(copii, "save_config", lambda c: None)
+    monkeypatch.setattr(copii, "_retry_at", 0.0)
+    copii.STATUS_FILE.unlink(missing_ok=True)
+    yield tmp_path / "Backup Dosare"
+    copii.STATUS_FILE.unlink(missing_ok=True)
+
+
+def conf(dest, **kw):
+    return copii.configure({**OK, "dest": str(dest), **kw})
+
+
+def test_validare(dest):
+    for bad in ({"times": []}, {"times": ["25:00"]}, {"days": []}, {"days": [7]}, {"keep": 0}, {"keep": "5"}, {"dest": ""}, {"dest": "Backup"},
+                {"dest": "\\\\nas\\backup"}, {"dest": str(DATA_DIR / "x")}):
+        with pytest.raises(copii.BackupError):
+            copii.configure({**OK, "dest": str(dest), **bad})
+    assert not copii.settings()["enabled"]
+    c = conf(dest)
+    assert c["times"] == ["13:00", "20:00"] and dest.is_dir() and not list(dest.iterdir())
+
+
+def test_copie_si_readucere(dest):
+    store.save(0, DOC, "ana")
+    conf(dest)
+    r = copii.run()
+    raw = (dest / r["file"]).read_bytes()
+    assert store.parse_import(raw) == DOC
+    with pytest.raises(store.StoreError, match="deteriorată"):
+        store.parse_import(raw[:-20])
+
+
+def test_pastreaza_doar_cate_am_cerut(dest):
+    store.save(0, DOC, "ana")
+    conf(dest)
+    for n in ("dosare_backup_2026-01-01_2000.json.gz", "dosare_backup_2026-01-02_2000.json.gz", "alt fisier.txt"):
+        (dest / n).write_bytes(b"x")
+    copii.run()
+    names = sorted(p.name for p in dest.iterdir())
+    assert len(names) == 3 and "alt fisier.txt" in names and "dosare_backup_2026-01-02_2000.json.gz" in names
+
+
+def test_program(dest):
+    c = {**OK}
+    vineri, sambata = datetime(2026, 12, 25, 14, 0), datetime(2026, 12, 26, 9, 0)
+    assert copii.last_slot(vineri, c) == datetime(2026, 12, 25, 13, 0)
+    assert copii.next_slot(vineri, c) == datetime(2026, 12, 25, 20, 0)
+    assert copii.last_slot(sambata, c) == datetime(2026, 12, 25, 20, 0)
+    assert copii.next_slot(sambata, c) == datetime(2026, 12, 28, 13, 0)
+
+
+def test_o_singura_copie_pe_ora_si_recuperare(dest):
+    store.save(0, DOC, "ana")
+    conf(dest)
+    copii._status(slot="2026-12-25T13:00:00")
+    assert not copii.tick(datetime(2026, 12, 25, 19, 59))
+    assert copii.tick(datetime(2026, 12, 26, 9, 0))            # serverul era oprit vineri la 20:00
+    assert not copii.tick(datetime(2026, 12, 26, 9, 1))
+
+
+def test_eroare_vizibila_si_reincercare(dest):
+    store.save(0, DOC, "ana")
+    conf(dest)
+    copii._status(slot="2026-12-25T13:00:00")
+    dest.rmdir()
+    dest.write_text("x")                                     # dosarul nu mai poate fi folosit
+    with pytest.raises(copii.BackupError):
+        copii.tick(datetime(2026, 12, 25, 20, 1))
+    assert copii.alert()
+    assert not copii.tick(datetime(2026, 12, 25, 20, 2))       # așteaptă înainte să reîncerce
+    dest.unlink()
+    copii._retry_at = 0
+    assert copii.tick(datetime(2026, 12, 25, 20, 20)) and not copii.alert()
+
+
+def test_rute(user, admin, dest):
+    store.save(0, DOC, "ana")
+    assert user.get("/api/admin/backup").status_code == 403
+    assert user.post("/api/admin/backup/run").status_code == 403
+    assert admin.post("/api/admin/backup", json={**OK, "dest": str(dest)}).status_code == 403      # fără cod 2FA
+    r = admin.post("/api/admin/backup", json={**OK, "dest": str(dest), "code": admin.code()})
+    assert r.status_code == 200, r.text
+    assert admin.post("/api/admin/backup/run").status_code == 200
+    d = admin.get("/api/admin/backup").json()
+    assert d["enabled"] and len(d["files"]) == 1 and d["next"] and json.dumps(d)
+    assert "backup_error" in admin.get("/api/me").json()

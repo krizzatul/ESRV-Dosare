@@ -1,5 +1,11 @@
 # Noutăți eSurvey Dosare
 
+## 1.1.0 — alegi unde și când se face copia de siguranță
+- **Administrare → Copii de siguranță**: alegi dosarul de pe server (de preferat pe alt disc), una sau mai multe ore, zilele și câte copii se păstrează. Există și butonul „Fă o copie acum”.
+- Fiecare copie e verificată după scriere. Dacă serverul era oprit la ora aleasă, copia se face la pornire.
+- Dacă o copie nu reușește (disc scos sau plin), administratorii văd un avertisment, iar aplicația reîncearcă la 15 minute.
+- **Import date** acceptă și copiile de siguranță (.json.gz), inclusiv pe cele zilnice din `data\copii`.
+
 ## 1.0.0 — tracker-ul pe serverul BLADE
 - Pagina **Dosare OCPI** din Claude devine aplicație pe serverul firmei, cu toate cele patru taburi: Dosare OCPI, Programare lucrări, Evidență Lucrări și Numere CP, RGI. Funcționează la fel ca înainte: import din eTerra, Export Excel, PDF cu actele necesare, Verifică online.
 - **Conturi** pentru fiecare om din birou, cu parolă. Din afara biroului se intră cu parolă și cod 2FA.

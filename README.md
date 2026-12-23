@@ -41,6 +41,9 @@ redirecționează în router.
 - `data\dosare.db` (SQLite): toate versiunile datelor. Fiecare salvare din pagină e o versiune nouă; după 14 zile
   rămâne câte una pe zi. Se restaurează din **Istoric** (administratori).
 - `data\copii\dosare_AAAA-LL-ZZ.json.gz`: o copie pe zi, păstrată 60 de zile (`copii_zile` în `data\config.json`).
+- **Copii de siguranță programate** (Administrare → Copii de siguranță, `app/copii.py`): dosarul, orele, zilele și numărul de
+  copii le alege administratorul. Fișierele `dosare_backup_*.json.gz` se readuc din Import date. Aplicația rulează ca
+  LOCAL SERVICE: dosarul trebuie să fie pe un disc al serverului, nu în rețea.
 - Server Manager include datele aplicației în copia de siguranță criptată (Backup → Copia setărilor).
 - Salvările simultane se combină pe înregistrări (după `id`): fiecare păstrează ce a schimbat; aceeași înregistrare
   schimbată de doi oameni o ia pe cea salvată ultima; o înregistrare ștearsă de unul și modificată de altul rămâne.

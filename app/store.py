@@ -7,6 +7,7 @@ schimbată de amândoi o ia pe cea salvată ultima. Nu se pierde nimic: toate ve
 (cele mai vechi de 14 zile se răresc la una pe zi) și se pot restaura de un administrator.
 """
 import gzip
+import io
 import json
 import re
 import sqlite3
@@ -198,6 +199,14 @@ def restore(rev: int, user: str) -> dict:
 # ============================================================ import din pagina veche
 def parse_import(raw: bytes) -> dict:
     """Pagina „Dosare OCPI” salvată din Claude (HTML, cu datele în <script id="state">) sau un export JSON."""
+    if raw[:2] == b"\x1f\x8b":                # copie de siguranță (.json.gz)
+        try:
+            with gzip.GzipFile(fileobj=io.BytesIO(raw)) as f:
+                raw = f.read(2 * MAX_STATE + 1)
+        except (OSError, EOFError, zlib.error):
+            raise StoreError("Copia de siguranță e deteriorată și nu poate fi citită.")
+        if len(raw) > 2 * MAX_STATE:
+            raise StoreError("Fișierul e prea mare după dezarhivare.")
     text = raw.decode("utf-8-sig", errors="replace").strip()
     if text.startswith("{"):
         try:

@@ -149,11 +149,11 @@
 
   // ---------------------------------------------------------------- administrare
   function openAdmin(tab) {
-    var m = modal("Administrare", '<div class="dtabs"><a data-t="users">Utilizatori</a><a data-t="import">Import date</a><a data-t="audit">Jurnal</a></div><div id="adm"></div>',
+    var m = modal("Administrare", '<div class="dtabs"><a data-t="users">Utilizatori</a><a data-t="backup">Copii de siguranță</a><a data-t="import">Import date</a><a data-t="audit">Jurnal</a></div><div id="adm"></div>',
       '<button type="button" data-x="no">Închide</button>', "wide");
     function show(t) {
       m.querySelectorAll("[data-t]").forEach(function (a) { a.classList.toggle("on", a.dataset.t === t); });
-      ({ users: admUsers, import: admImport, audit: admAudit })[t]($("#adm", m));
+      ({ users: admUsers, backup: admBackup, import: admImport, audit: admAudit })[t]($("#adm", m));
     }
     m.addEventListener("click", function (e) {
       if (e.target.dataset.x === "no") m.remove();
@@ -203,10 +203,74 @@
     }, function (e) { el.innerHTML = '<p class="dnote">' + esc(e.message) + "</p>"; });
   }
 
+  var ZILE = ["Lu", "Ma", "Mi", "Jo", "Vi", "Sâ", "Du"];
+  function size(n) { return n >= 1e12 ? (n / 1e12).toFixed(1) + " TB" : n >= 1e9 ? Math.round(n / 1e9) + " GB" : n >= 1e6 ? (n / 1e6).toFixed(1) + " MB" : Math.max(1, Math.round(n / 1e3)) + " KB"; }
+  function admBackup(el) {
+    el.innerHTML = '<p class="muted">Se încarcă…</p>';
+    api("/api/admin/backup").then(function (d) {
+      var st = d.status || {};
+      el.innerHTML = '<p style="margin-top:0">Alegi unde și când se salvează o copie a tuturor datelor (dosare, programări, evidența lucrărilor, RGI). ' +
+        "Cel mai sigur e pe alt disc decât cel al aplicației.</p>" +
+        (st.error ? '<p class="dnote">Ultima încercare (' + esc(when(st.error_at)) + ") nu a reușit: " + esc(st.error) + "</p>" : "") +
+        (d.note ? '<p class="dnote">' + esc(d.note) + "</p>" : "") +
+        (d.same_disk ? '<p class="dnote">Dosarul ales e pe același disc cu datele: dacă se strică discul, se pierd și copiile.</p>' : "") +
+        '<label class="bkon"><input type="checkbox" id="bk-on"' + (d.enabled ? " checked" : "") + "> Fă copii automat</label>" +
+        '<label class="frow">Dosarul de pe server<input id="bk-dest" value="' + esc(d.dest) + '" placeholder="ex: E:\\Backup Dosare" autocomplete="off" spellcheck="false"></label>' +
+        (d.drives.length ? '<p class="bkdrv"><span class="muted">Discuri:</span> ' + d.drives.map(function (x) {
+          return '<button type="button" data-drv="' + esc(x.drive) + '">' + esc(x.drive) + ' <span class="muted">' + size(x.free) + " liber</span></button>"; }).join(" ") + "</p>" : "") +
+        '<div class="frow">Orele<div id="bk-times"></div></div>' +
+        '<div class="frow">Zilele<div class="bkdays">' + ZILE.map(function (z, i) {
+          return '<label><input type="checkbox" data-day="' + i + '"' + (d.days.indexOf(i) >= 0 ? " checked" : "") + "> " + z + "</label>"; }).join("") + "</div></div>" +
+        '<label class="frow">Câte copii se păstrează (cele mai vechi se șterg singure)<input id="bk-keep" type="number" min="1" max="1000" value="' + d.keep + '" style="width:110px"></label>' +
+        '<p><button type="button" class="primary" id="bk-save">Salvează</button> <button type="button" id="bk-run"' + (d.dest ? "" : " disabled") + ">Fă o copie acum</button></p>" +
+        '<p class="muted">Ultima copie: ' + (st.ok ? esc(when(st.ok)) + " · " + esc(st.file) + " (" + size(st.size || 0) + ")" : "încă niciuna") +
+        (d.next ? "<br>Următoarea: " + esc(when(d.next)) : "") + (d.dest ? "<br>Copii în dosar: " + d.files.length : "") + "</p>" +
+        '<p class="muted">O copie se readuce din <b>Import date</b>. Fișierele nu sunt criptate și conțin datele clienților, deci nu alege un dosar partajat. ' +
+        "Conturile aplicației nu intră aici; ele sunt în copia setărilor din Server Manager.</p>";
+      var times = d.times.slice(), box = $("#bk-times", el);
+      function read() { times = Array.prototype.map.call(box.querySelectorAll("input"), function (i) { return i.value; }); }
+      function draw() {
+        box.innerHTML = times.map(function (t, i) {
+          return '<span class="bkt"><input type="time" value="' + esc(t) + '" aria-label="Ora ' + (i + 1) + '">' +
+            (times.length > 1 ? '<button type="button" data-rm="' + i + '" aria-label="Scoate ora">×</button>' : "") + "</span>"; }).join("") +
+          (times.length < 6 ? '<button type="button" data-add="1">+ oră</button>' : "");
+      }
+      draw();
+      box.addEventListener("click", function (e) {
+        var b = e.target.closest("button"); if (!b) return;
+        read();
+        if (b.dataset.add) times.push("13:00"); else times.splice(+b.dataset.rm, 1);
+        draw();
+      });
+      el.querySelectorAll("[data-drv]").forEach(function (b) {
+        b.addEventListener("click", function () { $("#bk-dest", el).value = b.dataset.drv + "Backup Dosare"; });
+      });
+      $("#bk-save", el).addEventListener("click", function () {
+        read();
+        var body = { enabled: $("#bk-on", el).checked, dest: $("#bk-dest", el).value, times: times, keep: +$("#bk-keep", el).value,
+          days: Array.prototype.map.call(el.querySelectorAll("[data-day]:checked"), function (x) { return +x.dataset.day; }) };
+        askCode(body.enabled ? "Copiile se vor face automat în <b>" + esc(body.dest) + "</b>." : "Copiile automate vor fi oprite.").then(function (code) {
+          if (code === null) return;
+          body.code = code;
+          post("/api/admin/backup", body).then(function () { backupMark(""); toast("Salvat."); admBackup(el); }, function (e) { toast(e.message, true); });
+        });
+      });
+      $("#bk-run", el).addEventListener("click", function () {
+        this.disabled = true;
+        post("/api/admin/backup/run").then(function (r) { backupMark(""); toast("Copie făcută: " + r.file); admBackup(el); }, function (e) { toast(e.message, true); admBackup(el); });
+      });
+    }, function (e) { el.innerHTML = '<p class="dnote">' + esc(e.message) + "</p>"; });
+  }
+  function backupMark(err) {
+    var b = $("#dbar-adm");
+    b.classList.toggle("alert", !!err);
+    b.title = err ? "Copia de siguranță nu a reușit" : "";
+  }
+
   function admImport(el) {
-    el.innerHTML = '<p style="margin-top:0">Încarcă pagina <b>Dosare OCPI</b> salvată din Claude (fișierul .html, cu toate datele în ea) sau un export JSON din această aplicație. ' +
+    el.innerHTML = '<p style="margin-top:0">Încarcă pagina <b>Dosare OCPI</b> salvată din Claude (fișierul .html, cu toate datele în ea), un export JSON sau o copie de siguranță (.json.gz) din această aplicație. ' +
       "Datele încărcate devin versiunea curentă; cele de acum rămân în <b>Istoric</b> și pot fi readuse oricând.</p>" +
-      '<p><input type="file" id="impf" accept=".html,.htm,.json"></p><p><button type="button" class="primary" id="impgo" disabled>Importă</button></p><div id="impres"></div>';
+      '<p><input type="file" id="impf" accept=".html,.htm,.json,.gz"></p><p><button type="button" class="primary" id="impgo" disabled>Importă</button></p><div id="impres"></div>';
     var f = $("#impf", el), go = $("#impgo", el);
     f.addEventListener("change", function () { go.disabled = !f.files.length; });
     go.addEventListener("click", function () {
@@ -245,7 +309,9 @@
       $("#dbar-adm").hidden = me.role !== "admin";
       $("#dbar-cont").addEventListener("click", openAccount);
       $("#dbar-ist").addEventListener("click", openHistory);
-      $("#dbar-adm").addEventListener("click", function () { openAdmin("users"); });
+      $("#dbar-adm").addEventListener("click", function () { openAdmin(this.classList.contains("alert") ? "backup" : "users"); });
+      backupMark(me.backup_error);
+      if (me.backup_error) toast("Copia de siguranță nu a reușit. Vezi Administrare → Copii de siguranță.", true);
       if (me.needs_2fa_setup) setup2fa(true);
       else if (me.public && !me.totp && !me.external) {
         var b = $("#dbanner");

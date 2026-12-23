@@ -15,7 +15,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Redirect
 from fastapi.staticfiles import StaticFiles
 from starlette.concurrency import run_in_threadpool
 
-from . import auth, store
+from . import auth, copii, store
 from .auth import SESSION_COOKIE, audit, client_ip, external, get_session, require_admin, require_user
 from .config import CONFIG, STATIC_DIR, VERSION, resolve_path
 from .web import _body, _err
@@ -201,7 +201,8 @@ def api_me(s=Depends(require_user)):
     u = auth.get_users().get(s["user"], {})
     return {"user": s["user"], "name": u.get("name", ""), "role": s["role"], "version": VERSION,
             "totp": bool(u.get("totp")), "needs_2fa_setup": s["needs_2fa_setup"],
-            "twofa": auth.twofa_on() or s["external"], "public": bool(auth.public_domain()), "publicUrl": auth.public_url(), "external": s["external"]}
+            "twofa": auth.twofa_on() or s["external"], "public": bool(auth.public_domain()), "publicUrl": auth.public_url(), "external": s["external"],
+            "backup_error": copii.alert() if s["role"] == "admin" else ""}
 
 
 _pending_2fa: dict = {}
@@ -431,6 +432,35 @@ async def api_users_action(request: Request, s=Depends(require_admin)):
     _err(ValueError("Acțiune necunoscută."))
 
 
+@app.get("/api/admin/backup")
+def api_backup(s=Depends(require_admin)):
+    return copii.overview()
+
+
+@app.post("/api/admin/backup")
+async def api_backup_set(request: Request, s=Depends(require_admin)):
+    d = await _body(request)
+    _need_code(s, d, "copii de siguranță")
+    try:
+        c = await run_in_threadpool(copii.configure, d)
+    except copii.BackupError as e:
+        _err(e)
+    audit(s["user"], "copii de siguranță", f"{'pornite' if c['enabled'] else 'oprite'}: {c['dest']} la {', '.join(c['times'])}, "
+                                           f"{len(c['days'])} zile/săptămână, păstrez {c['keep']}", s["ip_now"])
+    return {"ok": True}
+
+
+@app.post("/api/admin/backup/run")
+async def api_backup_run(s=Depends(require_admin)):
+    try:
+        st = await run_in_threadpool(copii.run)
+    except copii.BackupError as e:
+        audit(s["user"], "copie de siguranță", str(e), s["ip_now"], ok=False)
+        _err(e)
+    audit(s["user"], "copie de siguranță", st["file"], s["ip_now"])
+    return {"ok": True, "file": st["file"]}
+
+
 @app.get("/api/admin/audit")
 def api_audit(s=Depends(require_admin)):
     return auth.read_audit(500)
@@ -514,6 +544,7 @@ def _serve():
         print("Criptarea secretelor a eșuat:", e)
     store.current()                      # baza se deschide (și se creează) înainte de prima cerere
     store.start()
+    copii.start()
     kwargs = {"host": CONFIG["host"], "port": CONFIG["port"], "log_level": "warning", "proxy_headers": False,
               "timeout_graceful_shutdown": 3}
     if CONFIG["tls"]:
