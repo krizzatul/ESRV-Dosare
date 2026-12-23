@@ -15,6 +15,7 @@ import re
 import secrets
 import shutil
 import sqlite3
+import time
 import zipfile
 from contextlib import closing
 from datetime import datetime
@@ -65,7 +66,7 @@ def decrypt(blob: bytes, passphrase: str) -> bytes:
 def _skip(rel: Path) -> bool:
     n = rel.name
     return (rel.parts[0] in ("inainte_de_restaurare", "copii")                         # copii vechi ale acelorași date
-            or n in ("public.json", "backup.json")                                     # scrise de Server Manager / starea copiilor
+            or n in ("public.json", "backup.json", "backup_history.json")              # scrise de Server Manager / starea copiilor
             or n.endswith((".tmp", "-wal", "-shm", "-journal", ".log.1"))
             or (n.endswith(".log") and n != "audit.log"))
 
@@ -232,7 +233,7 @@ def restore(blob: bytes, passphrase: str, user: str, source: str) -> dict:
         auth._save_users(users)                                  # criptează din nou 2FA pentru Windows-ul acesta
         CONFIG.clear()
         CONFIG.update({**before, **{k: v for k, v in conf.items() if k not in KEEP_LOCAL}})
-        CONFIG["backup"] = {**(CONFIG.get("backup") or {}), "passphrase": passphrase}
+        CONFIG["backup"] = {**(CONFIG.get("backup") or {}), "passphrase": passphrase, "changed": int(time.time())}
         save_config(CONFIG)
         got = auth.get_users()
         if secretbox.available() and any(v.get("totp") and got.get(u, {}).get("totp") != v["totp"] for u, v in users.items()):

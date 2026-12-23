@@ -97,6 +97,9 @@ def vechi(out: Path):
     d = c("/api/admin/backup")
     ok(len(d["files"]) == 1, f"copia programată la {at:%H:%M} s-a făcut singură, sub LOCAL SERVICE, în {DEST}")
     ok(d["alert"] == "", "niciun avertisment")
+    h = json.loads((DATA / "backup_history.json").read_text(encoding="utf-8"))
+    b = json.loads((DATA / "config.json").read_text(encoding="utf-8-sig"))["backup"]
+    ok(h[0]["status"] == "ok" and h[0]["trigger"] == "program" and b["time"] == f"{at:%H:%M}" and b["changed"] > 0, "istoricul și programul pentru Server Manager")
 
     subprocess.run(["powershell", "-ExecutionPolicy", "Bypass", "-File", "C:\\eSurveyDosare\\instalare.ps1", "-Python", sys.executable],
                    check=True, stdout=subprocess.DEVNULL)
@@ -140,6 +143,8 @@ def nou(src: Path):
     ok(served in "".join((DATA / "cert.pem").read_text().split()), "serverul web folosește certificatul de acum din data")
     d = c("/api/admin/backup")
     ok(d["enabled"] and d["dest"] == DEST and d["has_passphrase"], "setările copiilor")
+    h = json.loads((DATA / "backup_history.json").read_text(encoding="utf-8"))
+    ok([(x["kind"], x["status"]) for x in h] == [("restaurare", "ok")], "restaurarea apare în istoricul pentru Server Manager")
     c("/api/admin/backup/run", {})
     ok(c("/api/admin/backup")["alert"] == "", "copiile merg mai departe pe serverul nou")
     c("/api/me/2fa/disable", {"code": pyotp.TOTP(exp["totp"]).now()})

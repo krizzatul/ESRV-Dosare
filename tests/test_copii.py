@@ -18,8 +18,10 @@ def dest(fresh_db, tmp_path, monkeypatch):
     monkeypatch.setattr(copii, "save_config", lambda c: None)
     monkeypatch.setattr(copii, "_retry_at", 0.0)
     copii.STATUS_FILE.unlink(missing_ok=True)
+    copii.HISTORY_FILE.unlink(missing_ok=True)
     yield tmp_path / "Backup Dosare"
     copii.STATUS_FILE.unlink(missing_ok=True)
+    copii.HISTORY_FILE.unlink(missing_ok=True)
 
 
 def conf(dest, **kw):
@@ -163,3 +165,57 @@ def test_eroare_neasteptata_se_vede(dest, monkeypatch):
         copii.run()
     assert "nu a reușit" in copii.alert()
     assert not list(dest.iterdir())
+
+
+FIELDS = {"id", "kind", "status", "time", "ts", "error", "file", "size", "trigger", "slot", "tries"}
+
+
+def hist():
+    return json.loads(copii.HISTORY_FILE.read_text(encoding="utf-8"))
+
+
+def test_istoric_pentru_server_manager(dest, monkeypatch):
+    store.save(0, DOC, "ana")
+    conf(dest)
+    copii.run()
+    h = hist()
+    assert set(h[0]) == FIELDS and h[0]["kind"] == "copie" and h[0]["status"] == "ok" and h[0]["trigger"] == "manual"
+    assert h[0]["size"] == (dest / h[0]["file"]).stat().st_size and datetime.fromisoformat(h[0]["time"]).timestamp() == h[0]["ts"]
+    # trei încercări eșuate la aceeași oră: o singură linie, apoi reușita
+    copii._status(slot="2026-12-25T13:00:00")
+    real = arhiva.build
+
+    def build(pw):
+        assert hist()[0]["status"] == "running"
+        raise OSError(28, "Disc plin")
+    monkeypatch.setattr(arhiva, "build", build)
+    for _ in range(3):
+        copii._retry_at = 0
+        with pytest.raises(copii.BackupError):
+            copii.tick(datetime(2026, 12, 25, 20, 1))
+    h = hist()
+    assert len(h) == 2 and h[0]["status"] == "error" and h[0]["tries"] == 3 and "Disc plin" in h[0]["error"]
+    assert h[0]["slot"] == "2026-12-25T20:00:00" and h[0]["trigger"] == "program"
+    monkeypatch.setattr(arhiva, "build", real)
+    copii._retry_at = 0
+    assert copii.tick(datetime(2026, 12, 25, 20, 20))
+    assert [(x["status"], x["tries"]) for x in hist()] == [("ok", 4), ("ok", 1)]
+    assert PW not in copii.HISTORY_FILE.read_text(encoding="utf-8")
+
+
+def test_istoricul_nu_opreste_copia(dest, monkeypatch):
+    store.save(0, DOC, "ana")
+    conf(dest)
+    monkeypatch.setattr(copii, "update_json", lambda *a: (_ for _ in ()).throw(PermissionError("citit de altcineva")))
+    assert copii.run()["file"]
+
+
+def test_pornire(dest, monkeypatch):
+    c = conf(dest)
+    assert c["time"] == "13:00" and c["changed"] > 0
+    assert conf(dest, keep=9)["changed"] == c["changed"]                  # doar programul schimbat contează
+    monkeypatch.setitem(CONFIG, "backup", {k: v for k, v in c.items() if k not in ("time", "changed")})      # din 1.3.0
+    copii.write_json(copii.HISTORY_FILE, [{"id": "x", "kind": "copie", "status": "running"}])
+    copii.prepare()
+    assert CONFIG["backup"]["time"] == "13:00" and CONFIG["backup"]["changed"] > 0 and CONFIG["backup"]["dest"] == str(dest)
+    assert hist()[0]["status"] == "error" and "Întreruptă" in hist()[0]["error"]

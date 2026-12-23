@@ -11,6 +11,7 @@ import gzip
 import json
 import os
 import re
+import secrets
 import shutil
 import threading
 import time
@@ -20,10 +21,13 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 from . import arhiva, store
-from .config import BASE_DIR, CONFIG, DATA_DIR, IS_WINDOWS, read_json, save_config, write_json
+from .config import BASE_DIR, CONFIG, DATA_DIR, IS_WINDOWS, read_json, save_config, update_json, write_json
 
 STATUS_FILE = DATA_DIR / "backup.json"
-DEFAULTS = {"enabled": False, "dest": "", "times": ["20:00"], "days": list(range(7)), "keep": 60, "passphrase": ""}
+# Citit de Server Manager pentru alerte, ca la AI Hub (vezi README, „Pentru Server Manager”): nu schimba numele câmpurilor.
+HISTORY_FILE = DATA_DIR / "backup_history.json"
+HISTORY_MAX = 200
+DEFAULTS = {"enabled": False, "dest": "", "times": ["20:00"], "days": list(range(7)), "keep": 60, "passphrase": "", "time": "20:00", "changed": 0}
 NAME_RE = re.compile(r"dosare_backup_\d{4}-\d{2}-\d{2}_\d{4}\.esdos")
 OLD_RE = re.compile(r"dosare_backup_\d{4}-\d{2}-\d{2}_\d{4}\.json\.gz")
 RETRY = 900                    # după o eroare (disc scos, plin) se reîncearcă la 15 minute
@@ -105,8 +109,10 @@ def configure(d: dict) -> dict:
         p = check_dest(dest)
         _test_write(p)
         dest = str(p)
-    CONFIG["backup"] = {"enabled": enabled, "dest": dest, "times": sorted(set(times)), "days": sorted(set(days)), "keep": keep,
-                        "passphrase": pw}
+    old, times, days = settings(), sorted(set(times)), sorted(set(days))
+    same = (old["enabled"], old["times"], old["days"]) == (enabled, times, days)
+    CONFIG["backup"] = {"enabled": enabled, "dest": dest, "times": times, "days": days, "keep": keep, "passphrase": pw,
+                        "time": times[0], "changed": old["changed"] if same and old["changed"] else int(time.time())}
     save_config(CONFIG)
     _status(slot=datetime.now().isoformat(timespec="seconds"), error="")     # programul începe de acum, nu recuperează trecutul
     return settings()
@@ -117,6 +123,45 @@ def _status(**kw) -> dict:
     st = {**read_json(STATUS_FILE, {}), **kw}
     write_json(STATUS_FILE, st)
     return st
+
+
+def _hist(fn):
+    """Istoricul e pentru afișare și alerte: dacă nu se poate scrie, copia merge mai departe."""
+    try:
+        update_json(HISTORY_FILE, [], lambda h: fn(h if isinstance(h, list) else [])[:HISTORY_MAX])
+    except OSError as e:
+        print(time.strftime("%Y-%m-%d %H:%M:%S"), "istoricul copiilor nu s-a putut scrie:", e)
+
+
+@contextmanager
+def _record(kind: str, slot: str = ""):
+    """O linie în istoric: „running” la început, apoi „ok” sau „error”. Încercările reluate pentru aceeași oră programată
+    țin o singură linie (cu numărul lor în tries), ca un disc scos o zi să nu umple istoricul."""
+    now = time.time()
+    e = {"id": secrets.token_hex(6), "kind": kind, "status": "running", "time": datetime.fromtimestamp(now).isoformat(timespec="seconds"),
+         "ts": int(now), "error": "", "file": "", "size": 0, "trigger": "program" if slot else "manual", "slot": slot, "tries": 1}
+    _hist(lambda h: [e] + h)
+    try:
+        yield e
+        e["status"] = "ok"
+    except BaseException as x:
+        e.update(status="error", error=_message(x))
+        raise
+    finally:
+        def close(h):
+            rest = [x for x in h if x.get("id") != e["id"]]
+            if slot:
+                before = [x for x in rest if x.get("slot") == slot and x.get("status") == "error"]
+                e["tries"] = 1 + sum(int(x.get("tries") or 1) for x in before)
+                rest = [x for x in rest if x not in before]
+            return [e] + rest
+        _hist(close)
+
+
+def _message(e: BaseException) -> str:
+    if isinstance(e, (BackupError, arhiva.ArchiveError)):
+        return str(e)
+    return f"Copia nu a reușit: {getattr(e, 'strerror', None) or e}"
 
 
 def _files(p: Path, pattern=NAME_RE) -> list:
@@ -140,11 +185,11 @@ def _put(target: Path, blob: bytes, verify):
         tmp.unlink(missing_ok=True)
 
 
-def run() -> dict:
+def run(slot: str = "") -> dict:
     """Face o copie acum, o recitește ca verificare, apoi șterge copiile peste numărul ales (doar fișierele ei)."""
     now = datetime.now()
     try:
-        with exclusive():
+        with exclusive(), _record("copie", slot) as entry:
             c = settings()
             p = check_dest(c["dest"])
             _test_write(p)
@@ -173,10 +218,11 @@ def run() -> dict:
                     old.unlink()
                 except OSError:
                     pass
+            entry.update(file=target.name, size=target.stat().st_size)
             return _status(ok=now.isoformat(timespec="seconds"), file=target.name, size=target.stat().st_size, rev=rev, error="",
                            warnings=warn, encrypted=bool(c["passphrase"]))
     except Exception as e:  # noqa: BLE001 — orice eșec trebuie să se vadă în aplicație
-        msg = str(e) if isinstance(e, (BackupError, arhiva.ArchiveError)) else f"Copia nu a reușit: {getattr(e, 'strerror', None) or e}"
+        msg = _message(e)
         _status(error=msg, error_at=now.isoformat(timespec="seconds"))
         raise BackupError(msg) from None
 
@@ -234,7 +280,11 @@ def restore(folder: str, name: str, passphrase: str, user: str) -> dict:
     p = _archive_path(folder, name)
     with exclusive():
         try:
-            r = arhiva.restore(_read(p), passphrase, user, name)
+            with _record("restaurare") as entry:
+                entry["file"] = name
+                blob = _read(p)
+                entry["size"] = len(blob)
+                r = arhiva.restore(blob, passphrase, user, name)
         except arhiva.ArchiveError as e:
             raise BackupError(str(e)) from None
     _status(slot=datetime.now().isoformat(timespec="seconds"), error="")
@@ -277,7 +327,7 @@ def tick(now: datetime | None = None) -> bool:
     if not due or due.isoformat(timespec="seconds") <= str(read_json(STATUS_FILE, {}).get("slot") or ""):
         return False
     try:
-        run()
+        run(due.isoformat(timespec="seconds"))
     except BackupError:
         _retry_at = time.time() + RETRY
         raise
@@ -298,6 +348,19 @@ def _loop():
         time.sleep(30)
 
 
+def prepare():
+    """La pornire: o copie rămasă „running” a fost întreruptă, iar setările din versiunile vechi primesc câmpurile citite
+    de Server Manager (time, changed)."""
+    if any(x.get("status") == "running" for x in read_json(HISTORY_FILE, [])):
+        _hist(lambda h: [{**x, "status": "error", "error": "Întreruptă: aplicația sau serverul s-a oprit între timp."}
+                         if x.get("status") == "running" else x for x in h])
+    c = settings()
+    want = {**c, "time": min(c["times"]), "changed": c["changed"] or int(time.time())}
+    if (CONFIG.get("backup") or {}) != want:
+        CONFIG["backup"] = want
+        save_config(CONFIG)
+
+
 _started = False
 
 
@@ -306,6 +369,10 @@ def start():
     if _started:
         return
     _started = True
+    try:
+        prepare()
+    except Exception as e:  # noqa: BLE001
+        print(time.strftime("%Y-%m-%d %H:%M:%S"), "pregătirea istoricului copiilor a eșuat:", e)
     threading.Thread(target=_loop, daemon=True, name="backup").start()
 
 

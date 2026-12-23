@@ -2,6 +2,7 @@
 import json
 import os
 import threading
+import time
 from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -64,7 +65,14 @@ def _write_json(path: Path, data, ascii_only: bool = False):
     tmp = path.with_suffix(path.suffix + ".tmp")
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(data, f, ensure_ascii=ascii_only, indent=2)
-    os.replace(tmp, path)
+    for i in range(10):
+        try:
+            os.replace(tmp, path)
+            return
+        except PermissionError:          # pe Windows, cât timp altcineva (Server Manager) citește fișierul
+            if i == 9:
+                raise
+            time.sleep(0.1)
 
 
 def load_config() -> dict:
