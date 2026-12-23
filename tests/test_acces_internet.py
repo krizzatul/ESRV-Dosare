@@ -13,8 +13,8 @@ from .conftest import PASSWORD, USER_SECRET
 HOST = "ocpi.esurvey.ro"
 
 
-def _pub(domain=HOST):
-    auth.PUBLIC_FILE.write_text(json.dumps({"domain": domain, "port": 8443}))
+def _pub(domain=HOST, port=8443):
+    auth.PUBLIC_FILE.write_text(json.dumps({"domain": domain, "port": port}))
     auth._public["mtime"] = None
 
 
@@ -58,6 +58,17 @@ def test_din_internet_parola_si_cod(net):
     assert login(c, now()).status_code == 200
     me = c.get("/api/me").json()
     assert me["external"] and me["twofa"] and me["publicUrl"] == "https://ocpi.esurvey.ro:8443"
+
+
+def test_adresa_fara_port_la_443(net):
+    """De la Server Manager 1.55.0 aplicația e publicată pe portul obișnuit, iar adresa se arată fără port."""
+    _pub(port=443)
+    c = out(host=HOST)
+    assert login(c, now()).status_code == 200
+    me = c.get("/api/me").json()
+    assert me["external"] and me["publicUrl"] == "https://ocpi.esurvey.ro"
+    _pub("", 443)
+    assert auth.public_url() == ""
 
 
 def test_cont_fara_2fa_nu_intra(net):

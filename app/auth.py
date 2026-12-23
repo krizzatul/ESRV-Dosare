@@ -186,7 +186,10 @@ def public_domain() -> str:
 
 def public_url() -> str:
     d = public_domain()
-    return f"https://{d}:{_public['port']}" if d else ""
+    if not d:
+        return ""
+    port = _public["port"]
+    return f"https://{d}" if port == 443 else f"https://{d}:{port}"          # 443 e portul obișnuit: nu se scrie
 
 
 def _peer(request: Request) -> str:

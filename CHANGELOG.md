@@ -1,5 +1,8 @@
 # Noutăți eSurvey Dosare
 
+## 1.4.3 — adresa publică fără port
+- La **Cont**, adresa din internet se arată fără `:443` când Server Manager (de la 1.55.0) publică aplicația pe portul obișnuit: `https://ocpi.esurvey.ro`. Pentru alt port rămâne ca înainte.
+
 ## 1.4.2 — ștergerea unui răspuns la referat
 - În formularul **Răspuns referat**, un răspuns salvat din greșeală se poate șterge, cu confirmare. Dosarul și celelalte răspunsuri rămân.
 
