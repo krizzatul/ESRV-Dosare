@@ -212,7 +212,7 @@
         (d.note ? '<p class="dnote">' + esc(d.note) + "</p>" : "") +
         (d.same_disk ? '<p class="dnote">Dosarul ales e pe același disc cu datele: dacă se strică discul, se pierd și copiile.</p>' : "") +
         '<label class="bkon"><input type="checkbox" id="bk-on"' + (d.enabled ? " checked" : "") + "> Fă copii automat</label>" +
-        '<label class="frow">Dosarul de pe server<input id="bk-dest" value="' + esc(d.dest) + '" placeholder="ex: E:\\Backup Dosare" autocomplete="off" spellcheck="false"></label>' +
+        '<div class="frow"><label for="bk-dest">Dosarul de pe server</label><div class="bkdest"><input id="bk-dest" value="' + esc(d.dest) + '" placeholder="ex: E:\\Backup Dosare" autocomplete="off" spellcheck="false"><button type="button" id="bk-browse">Răsfoiește…</button></div></div>' +
         (d.drives.length ? '<p class="bkdrv"><span class="muted">Discuri:</span> ' + d.drives.map(function (x) {
           return '<button type="button" data-drv="' + esc(x.drive) + '">' + esc(x.drive) + ' <span class="muted">' + size(x.free) + " liber</span></button>"; }).join(" ") + "</p>" : "") +
         '<div class="frow">Orele<div id="bk-times"></div></div>' +
@@ -242,6 +242,9 @@
       el.querySelectorAll("[data-drv]").forEach(function (b) {
         b.addEventListener("click", function () { $("#bk-dest", el).value = b.dataset.drv + "Backup Dosare"; });
       });
+      $("#bk-browse", el).addEventListener("click", function () {
+        pickFolder($("#bk-dest", el).value, function (p) { $("#bk-dest", el).value = p; });
+      });
       $("#bk-save", el).addEventListener("click", function () {
         read();
         var body = { enabled: $("#bk-on", el).checked, dest: $("#bk-dest", el).value, times: times, keep: +$("#bk-keep", el).value,
@@ -258,6 +261,42 @@
       });
     }, function (e) { el.innerHTML = '<p class="dnote">' + esc(e.message) + "</p>"; });
   }
+  // Alege un dosar de pe server (nu de pe calculatorul de pe care te uiți).
+  function pickFolder(start, done) {
+    var m = modal("Alege dosarul de pe server", '<div class="fpath" id="fp-path"></div><div class="flist" id="fp-list"></div>' +
+      '<div class="frow"><label for="fp-new">Dosar nou aici (opțional; se creează la salvare)</label><input id="fp-new" placeholder="ex: Backup Dosare" autocomplete="off"></div>',
+      '<button type="button" data-x="no">Anulează</button><button type="button" class="primary" data-x="ok" disabled>Alege acest dosar</button>');
+    var cur = "";
+    function join(a, b) { return !a ? b : a + (/[\\/]$/.test(a) ? "" : a.charAt(0) === "/" ? "/" : "\\") + b; }
+    function go(path, first) {
+      post("/api/admin/backup/foldere", { path: path }).then(function (r) {
+        cur = r.path;
+        $("#fp-path", m).textContent = cur || "Discurile serverului";
+        $('[data-x="ok"]', m).disabled = !cur;
+        var list = $("#fp-list", m);
+        list.textContent = "";
+        function row(text, target, up) {
+          var b = document.createElement("button");
+          b.type = "button"; b.className = up ? "up" : ""; b.textContent = text;
+          b.addEventListener("click", function () { go(target); });
+          list.appendChild(b);
+        }
+        if (r.parent !== null) row("↑ Înapoi", r.parent, true);
+        r.dirs.forEach(function (n) { row(n, join(cur, n)); });
+        if (!r.dirs.length) { var e = document.createElement("p"); e.className = "muted"; e.textContent = "Niciun subdosar."; list.appendChild(e); }
+        list.scrollTop = 0;
+      }, function (e) { if (first) go(""); else toast(e.message, true); });      // dosarul scris nu există încă: pornim de la discuri
+    }
+    m.addEventListener("click", function (e) {
+      var x = e.target.dataset.x; if (!x) return;
+      var n = $("#fp-new", m).value.trim();
+      if (x === "ok" && /[\\/:*?"<>|]/.test(n)) return toast('Numele dosarului nu poate conține \\ / : * ? " < > |', true);
+      m.remove();
+      if (x === "ok") done(n ? join(cur, n) : cur);
+    });
+    go(start.trim(), true);
+  }
+
   function backupMark(err) {
     var b = $("#dbar-adm");
     b.classList.toggle("alert", !!err);

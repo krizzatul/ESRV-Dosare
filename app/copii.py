@@ -213,6 +213,32 @@ def _drives() -> list:
     return out
 
 
+def browse(path: str) -> dict:
+    """Subdosarele unui dosar de pe server, pentru butonul „Răsfoiește”. Doar nume de dosare, nu și fișiere."""
+    s = (path or "").strip().strip('"')
+    if not s:
+        return {"path": "", "parent": None, "dirs": [d["drive"] for d in _drives()] if IS_WINDOWS else ["/"]}
+    if s.startswith(("\\\\", "//")) or (IS_WINDOWS and not re.match(r"[A-Za-z]:[\\/]", s)) or not Path(s).is_absolute():
+        raise BackupError("Alege un dosar de pe un disc al serverului.")
+    p = Path(os.path.abspath(s))
+    dirs = []
+    try:
+        with os.scandir(p) as it:
+            for e in it:
+                try:
+                    hidden = e.name.startswith((".", "$")) or e.name == "System Volume Information" \
+                        or bool(getattr(e.stat(follow_symlinks=False), "st_file_attributes", 0) & 0x6)      # ascuns, de sistem
+                    if not hidden and e.is_dir():
+                        dirs.append(e.name)
+                except OSError:
+                    continue
+    except PermissionError:
+        raise BackupError(f"Aplicația nu are voie să deschidă {p}.") from None
+    except OSError:
+        raise BackupError(f"Dosarul {p} nu există sau nu poate fi citit.") from None
+    return {"path": str(p), "parent": "" if p.parent == p else str(p.parent), "dirs": sorted(dirs, key=str.lower)[:1000]}
+
+
 def overview() -> dict:
     c, st = settings(), read_json(STATUS_FILE, {})
     files, note = [], ""

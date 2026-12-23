@@ -50,3 +50,9 @@
 .dmodal .bkdrv{margin:0 0 8px;font-size:.86rem}.dmodal .bkdrv button{padding:3px 9px}
 .dmodal .bkt{display:inline-flex;gap:3px;margin:0 8px 4px 0}
 .dmodal .bkdays{display:flex;flex-wrap:wrap;gap:6px 14px;color:var(--ink)}
+.dmodal .bkdest{display:flex;gap:8px}.dmodal .bkdest input{flex:1;min-width:0}
+.dmodal .fpath{font-family:var(--font-data);font-size:.86rem;padding:6px 9px;border-radius:6px;background:var(--accent-soft);word-break:break-all}
+.dmodal .flist{height:260px;overflow:auto;border:1px solid var(--line);border-radius:6px;margin:8px 0;padding:4px}
+.dmodal .flist button{display:block;width:100%;text-align:left;border:0;background:none;padding:6px 9px}
+.dmodal .flist button:hover{background:var(--accent-soft)}
+.dmodal .flist button.up{color:var(--accent);font-weight:600}.dmodal .flist p{margin:8px 9px}

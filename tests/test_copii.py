@@ -99,3 +99,15 @@ def test_rute(user, admin, dest):
     d = admin.get("/api/admin/backup").json()
     assert d["enabled"] and len(d["files"]) == 1 and d["next"] and json.dumps(d)
     assert "backup_error" in admin.get("/api/me").json()
+
+
+def test_rasfoire(user, admin, dest):
+    for n in ("B", "a", "$RECYCLE.BIN"):
+        (dest / n).mkdir(parents=True)
+    (dest / "client.txt").write_text("x")
+    r = admin.post("/api/admin/backup/foldere", json={"path": str(dest)}).json()
+    assert r["dirs"] == ["a", "B"] and r["parent"] == str(dest.parent)
+    assert admin.post("/api/admin/backup/foldere", json={"path": ""}).json()["dirs"]
+    for bad in ("\\\\nas\\x", "x", str(dest / "lipsa")):
+        assert admin.post("/api/admin/backup/foldere", json={"path": bad}).status_code == 400
+    assert user.post("/api/admin/backup/foldere", json={"path": str(dest)}).status_code == 403

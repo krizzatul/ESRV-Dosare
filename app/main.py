@@ -450,6 +450,15 @@ async def api_backup_set(request: Request, s=Depends(require_admin)):
     return {"ok": True}
 
 
+@app.post("/api/admin/backup/foldere")
+async def api_backup_browse(request: Request, s=Depends(require_admin)):
+    d = await _body(request)
+    try:
+        return await run_in_threadpool(copii.browse, str(d.get("path", "")))
+    except copii.BackupError as e:
+        _err(e)
+
+
 @app.post("/api/admin/backup/run")
 async def api_backup_run(s=Depends(require_admin)):
     try:

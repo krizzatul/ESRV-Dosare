@@ -1,5 +1,8 @@
 # Noutăți eSurvey Dosare
 
+## 1.1.2 — Răsfoiește la copiile de siguranță
+- Administrare → Copii de siguranță: butonul **Răsfoiește…** arată discurile și dosarele serverului, ca să alegi dosarul fără să-i scrii calea. Poți da și numele unui dosar nou.
+
 ## 1.1.1 — Istoricul la Administrare
 - **Istoric** s-a mutat din bara de sus în Administrare. Lista versiunilor și descărcarea tuturor datelor sunt acum doar pentru administratori.
 
