@@ -4,11 +4,12 @@ from datetime import datetime
 
 import pytest
 
-from app import copii, store
+from app import arhiva, copii, store
 from app.config import CONFIG, DATA_DIR
 
 DOC = {"dosare": [{"id": "d1", "client": "Popescu Ion"}], "programari": [], "cp": [], "registru": []}
-OK = {"enabled": True, "times": ["20:00", "13:00"], "days": [0, 1, 2, 3, 4], "keep": 2}
+PW = "parola copiilor 1"
+OK = {"passphrase": PW, "enabled": True, "times": ["20:00", "13:00"], "days": [0, 1, 2, 3, 4], "keep": 2}
 
 
 @pytest.fixture
@@ -27,7 +28,7 @@ def conf(dest, **kw):
 
 def test_validare(dest):
     for bad in ({"times": []}, {"times": ["25:00"]}, {"days": []}, {"days": [7]}, {"keep": 0}, {"keep": "5"}, {"dest": ""}, {"dest": "Backup"},
-                {"dest": "\\\\nas\\backup"}, {"dest": str(DATA_DIR / "x")}):
+                {"dest": "\\\\nas\\backup"}, {"dest": str(DATA_DIR / "x")}, {"passphrase": ""}, {"passphrase": "scurta"}):
         with pytest.raises(copii.BackupError):
             copii.configure({**OK, "dest": str(dest), **bad})
     assert not copii.settings()["enabled"]
@@ -40,19 +41,22 @@ def test_copie_si_readucere(dest):
     conf(dest)
     r = copii.run()
     raw = (dest / r["file"]).read_bytes()
-    assert store.parse_import(raw) == DOC
-    with pytest.raises(store.StoreError, match="deteriorată"):
-        store.parse_import(raw[:-20])
+    assert r["file"].endswith(".esdos") and b"Popescu" not in raw
+    man, items = arhiva.open_archive(raw, PW)
+    assert man["counts"]["dosare"] == 1 and "dosare.db" in items
+    for bad, pw in ((raw[:-20], PW), (raw, "alta parola 123"), (b"x" * 100, PW)):
+        with pytest.raises(arhiva.ArchiveError):
+            arhiva.open_archive(bad, pw)
 
 
 def test_pastreaza_doar_cate_am_cerut(dest):
     store.save(0, DOC, "ana")
     conf(dest)
-    for n in ("dosare_backup_2026-01-01_2000.json.gz", "dosare_backup_2026-01-02_2000.json.gz", "alt fisier.txt"):
+    for n in ("dosare_backup_2026-01-01_2000.esdos", "dosare_backup_2026-01-02_2000.esdos", "alt fisier.txt"):
         (dest / n).write_bytes(b"x")
     copii.run()
     names = sorted(p.name for p in dest.iterdir())
-    assert len(names) == 3 and "alt fisier.txt" in names and "dosare_backup_2026-01-02_2000.json.gz" in names
+    assert len(names) == 3 and "alt fisier.txt" in names and "dosare_backup_2026-01-02_2000.esdos" in names
 
 
 def test_program(dest):
@@ -111,3 +115,51 @@ def test_rasfoire(user, admin, dest):
     for bad in ("\\\\nas\\x", "x", str(dest / "lipsa")):
         assert admin.post("/api/admin/backup/foldere", json={"path": bad}).status_code == 400
     assert user.post("/api/admin/backup/foldere", json={"path": str(dest)}).status_code == 403
+
+
+def test_setarile_vechi_merg_pana_se_alege_parola(dest, monkeypatch):
+    """După actualizarea de la 1.2: programul are dosar, dar nu parolă. Copiile continuă, cu avertisment."""
+    store.save(0, DOC, "ana")
+    dest.mkdir()
+    monkeypatch.setitem(CONFIG, "backup", {"enabled": True, "dest": str(dest), "times": ["20:00"], "days": [0, 1, 2, 3, 4, 5, 6], "keep": 5})
+    copii._status(slot="2999-01-01T00:00:00")
+    r = copii.run()
+    assert r["file"].endswith(".json.gz") and store.parse_import((dest / r["file"]).read_bytes()) == DOC
+    assert "parolă" in copii.alert()
+    with pytest.raises(copii.BackupError, match="criptată"):
+        copii.delete_old()
+    conf(dest)
+    copii.run()
+    (dest / "alt fisier.json.gz").write_bytes(b"x")
+    assert copii.delete_old() == 1 and copii.alert() == ""
+    assert sorted(p.suffix for p in dest.iterdir()) == [".esdos", ".gz"]
+
+
+def test_copie_intarziata_si_oprita(dest, monkeypatch):
+    assert "oprite" in copii.alert()
+    conf(dest, times=["13:00"])
+    copii._status(slot="2026-12-24T13:00:00")
+    vineri = datetime(2026, 12, 25, 13, 10)
+    monkeypatch.setattr(copii, "_started_at", 0)
+    assert not copii.late(vineri)
+    assert copii.late(vineri.replace(minute=45)) == "2026-12-25T13:00:00"
+    monkeypatch.setattr(copii, "_started_at", copii.time.time())
+    assert not copii.late(vineri.replace(minute=45))            # tocmai a pornit: întâi recuperează
+
+
+def test_copie_blocata_nu_blocheaza_si_restul(dest, monkeypatch):
+    store.save(0, DOC, "ana")
+    conf(dest)
+    monkeypatch.setattr(copii, "_lock", type("L", (), {"acquire": lambda self, timeout: False, "release": lambda self: None})())
+    with pytest.raises(copii.BackupError, match="în curs"):
+        copii.run()
+
+
+def test_eroare_neasteptata_se_vede(dest, monkeypatch):
+    store.save(0, DOC, "ana")
+    conf(dest)
+    monkeypatch.setattr(arhiva, "build", lambda pw: 1 / 0)
+    with pytest.raises(copii.BackupError):
+        copii.run()
+    assert "nu a reușit" in copii.alert()
+    assert not list(dest.iterdir())

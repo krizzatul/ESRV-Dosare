@@ -361,6 +361,12 @@ def revoke_sessions(user: str, keep_token: str | None = None) -> int:
     return n
 
 
+def revoke_all():
+    """După o restaurare: toți se autentifică din nou, cu conturile readuse."""
+    with _lock:
+        _sessions.clear()
+
+
 def get_session(request: Request):
     token = request.cookies.get(SESSION_COOKIE)
     if not token:

@@ -53,11 +53,17 @@ def _read_json(path: Path, default):
         return default
 
 
-def _write_json(path: Path, data):
+def read_bytes(path: Path) -> bytes:
+    """Citire sub același lacăt ca scrierile, ca să nu prindă (și pe Windows să nu încurce) o înlocuire de fișier."""
+    with _lock:
+        return path.read_bytes()
+
+
+def _write_json(path: Path, data, ascii_only: bool = False):
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(path.suffix + ".tmp")
     with open(tmp, "w", encoding="utf-8") as f:
-        json.dump(data, f, ensure_ascii=False, indent=2)
+        json.dump(data, f, ensure_ascii=ascii_only, indent=2)
     os.replace(tmp, path)
 
 
@@ -71,7 +77,8 @@ def load_config() -> dict:
 def save_config(cfg: dict):
     from . import secretbox
     with _lock:
-        _write_json(CONFIG_FILE, secretbox.config_for_disk(cfg))
+        # doar ASCII (\u0219): instalare.ps1 citește fișierul cu PowerShell 5.1, care ar strica diacriticele la actualizare
+        _write_json(CONFIG_FILE, secretbox.config_for_disk(cfg), ascii_only=True)
 
 
 def read_json(path: Path, default):

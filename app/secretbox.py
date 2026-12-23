@@ -15,7 +15,7 @@ _LOCAL_MACHINE, _UI_FORBIDDEN = 0x4, 0x1
 log = logging.getLogger("esurvey_dosare")
 
 # căile secretelor în config.json
-CONFIG_SECRETS = [("update", "token")]
+CONFIG_SECRETS = [("update", "token"), ("backup", "passphrase")]
 
 
 class _Blob(ctypes.Structure):
