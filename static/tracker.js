@@ -72,10 +72,32 @@
   }
 
   var URMARIRE_URL='https://urmarire-cerere.ancpi.ro/';
-  var BCPI_UAT={'mangalia':'BCPI Mangalia','tuzla':'BCPI Mangalia','costinesti':'BCPI Mangalia','23 august':'BCPI Mangalia','albesti':'BCPI Mangalia','limanu':'BCPI Mangalia',
-    'constanta':'BCPI Constanta','eforie':'BCPI Constanta','techirghiol':'BCPI Constanta','agigea':'BCPI Constanta','navodari':'BCPI Constanta'};
-  function birouOf(d){return BCPI_UAT[strip(d.uat||'')]||'';}
-  function verifText(d){var b=birouOf(d);return 'Județ: Constanța · Birou: '+(b||'? (UAT '+d.uat+' nu e în listă)')+' · An: '+((d.data||d.an||'').slice(0,4)||'—')+' · Nr. cerere: '+d.nr;}
+  /* Birourile BCPI pe județe, din nomenclatorul eTerra (ISSUEDBY); lista poate fi incompletă, de aceea biroul se poate și scrie. */
+  var BCPI={"Alba":["Aiud","Alba Iulia","Blaj","Câmpeni","Sebeș"],"Arad":["Arad","Chișineu-Criș","Gurahonț","Ineu","Lipova"],"Argeș":["Câmpulung","Costești","Curtea de Argeș","Pitești","Topoloveni"],"Bacău":["Bacău","Buhuși","Moinești","Onești"],"Bihor":["Aleșd","Beiuș","Marghita","Oradea","Salonta"],"Bistrița-Năsăud":["Beclean","Bistrița","Năsăud"],"Botoșani":["Botoșani","Dorohoi"],"Brașov":["Brașov","Făgăraș","Rupea","Zărnești"],"Brăila":["Brăila","Făurei","Însurăței"],"București":["București Sector 1","București Sector 2","București Sector 3","București Sector 4","București Sector 5","București Sector 6"],"Buzău":["Buzău"],"Caraș-Severin":["Caransebeș","Oravița","Reșița"],"Călărași":["Călărași","Oltenița"],"Cluj":["Cluj-Napoca","Dej","Gherla","Huedin","Turda"],"Constanța":["Constanța","Mangalia","Medgidia"],"Covasna":["Întorsura Buzăului","Sfântu Gheorghe","Târgu Secuiesc"],"Dâmbovița":["Moreni","Târgoviște"],"Dolj":["Craiova"],"Galați":["Galați","Liești","Tecuci"],"Giurgiu":["Giurgiu"],"Gorj":["Târgu Jiu"],"Harghita":["Gheorgheni","Miercurea-Ciuc","Odorheiu Secuiesc","Toplița"],"Hunedoara":["Brad","Deva","Hațeg","Hunedoara","Orăștie","Petroșani"],"Ialomița":["Slobozia"],"Iași":["Hârlău","Iași","Pașcani","Răducăneni"],"Ilfov":["Buftea"],"Maramureș":["Baia Mare","Dragomirești","Sighetu Marmației","Șomcuta Mare","Târgu Lăpuș","Vișeu de Sus"],"Mehedinți":["Baia de Aramă","Drobeta-Turnu Severin","Orșova","Strehaia","Vânju Mare"],"Mureș":["Luduș","Reghin","Sighișoara","Târgu Mureș","Târnăveni"],"Neamț":["Bicaz","Piatra-Neamț","Roman","Târgu-Neamț"],"Olt":["Slatina"],"Prahova":["Câmpina","Ploiești","Vălenii de Munte"],"Satu Mare":["Carei","Negrești-Oaș","Satu Mare"],"Sălaj":["Șimleu Silvaniei","Zalău"],"Sibiu":["Agnita","Avrig","Mediaș","Săliște","Sibiu"],"Suceava":["Câmpulung Moldovenesc","Fălticeni","Gura Humorului","Rădăuți","Suceava","Vatra Dornei"],"Teleorman":["Alexandria","Videle","Zimnicea"],"Timiș":["Deta","Făget","Lugoj","Sânnicolau Mare","Timișoara"],"Tulcea":["Tulcea"],"Vaslui":["Bârlad","Vaslui"],"Vâlcea":["Râmnicu Vâlcea"],"Vrancea":["Adjud","Focșani","Panciu"]};
+  /* În județul Constanța, UAT → birou, dedus din seriile de numere ale cererilor. */
+  var BCPI_UAT={'mangalia':'Mangalia','tuzla':'Mangalia','costinesti':'Mangalia','23 august':'Mangalia','albesti':'Mangalia','limanu':'Mangalia',
+    'constanta':'Constanța','eforie':'Constanța','techirghiol':'Constanța','agigea':'Constanța','navodari':'Constanța'};
+  /* Județul dosarului: din lucrarea sau folderul legat; altfel după UAT (întâi Constanța, apoi județul care are singur acel UAT). '' = nesigur. */
+  function judetOf(d){
+    var px=state.programari.filter(function(x){return x.dosarId===d.id;})[0],cp=dCp(d,px),u=strip(d.uat||'');
+    if(px&&px.judet&&px.uat)return px.judet;
+    if(cp&&cp.judet&&cp.uat)return cp.judet;
+    if(!u)return 'Constanța';
+    function has(j){return (UATS[JUD[j]]||[]).some(function(n){return strip(n)===u;});}
+    if(BCPI_UAT[u]||has('Constanța'))return 'Constanța';
+    var l=Object.keys(JUD).filter(has);return l.length===1?l[0]:'';
+  }
+  /* Biroul: tabelul pentru Constanța, singurul birou al județului sau ultimul folosit la un referat din același UAT. */
+  function birouIn(d,j){
+    var u=strip(d.uat||''),last='';
+    if(j==='Constanța'&&BCPI_UAT[u])return BCPI_UAT[u];
+    state.dosare.forEach(function(z){if(strip(z.uat||'')===u)(z.referate||[]).forEach(function(q){if(refJudet(q)===j&&q.birou)last=refBirou(q);});});
+    return last||((BCPI[j]||[]).length===1?BCPI[j][0]:'');
+  }
+  function refJudet(q){return q.judet||'Constanța';}
+  function refBirou(q){return String(q.birou||'').replace(/^BCPI /,'').replace(/^Constanta$/,'Constanța');}
+  function birouOf(d){var j=judetOf(d),b=j?birouIn(d,j):'';return b?'BCPI '+b:'';}
+  function verifText(d){var j=judetOf(d),b=birouOf(d);return 'Județ: '+(j||'? (UAT '+d.uat+')')+' · Birou: '+(b||'? (alege după UAT '+(d.uat||'')+')')+' · An: '+((d.data||d.an||'').slice(0,4)||'—')+' · Nr. cerere: '+d.nr;}
   function verifOnline(d){
     var nr=String(d.nr||'');
     try{if(nr&&navigator.clipboard)navigator.clipboard.writeText(nr).catch(function(){});}catch(e){}
@@ -90,7 +112,7 @@
     kv(c1,'Client',d.client);kv(c1,'Titular cerere',d.titular);kv(c1,'UAT',d.uat);kv(c1,'Obiect',d.obiect);kv(c1,'Nr. cerere',d.nr||'neînregistrat');
     kv(c1,'Data cererii',d.data?fmt(d.data):'');
     var n=daysLeft(d);kv(c1,'Termen',d.termen?fmt(d.termen)+(d.stare==='lucru'&&!isNaN(n)?(n<0?' · depășit cu '+(-n)+(n===-1?' zi':' zile'):n===0?' · azi':' · în '+n+(n===1?' zi':' zile')):''):'—');
-    kv(c1,'Birou',birouOf(d)||'—');
+    kv(c1,'Oficiu / birou',[judetOf(d)?'OCPI '+judetOf(d):'',birouOf(d)].filter(Boolean).join(' · ')||'—');
     kv(c1,'Stare',{lucru:'În lucru',solutionat:'Soluționat',final:'Finalizat'}[d.stare]||d.stare);kv(c1,'Notă',d.nota);
     if(d.nr){var vl=el('a','linkpill','Verifică online nr. '+d.nr+' ↗');vl.href=URMARIRE_URL;vl.target='_blank';vl.rel='noopener';vl.onclick=function(){try{navigator.clipboard.writeText(String(d.nr)).catch(function(){});}catch(e){}setStatus(verifText(d)+' — numărul e copiat (Ctrl+V).');};c1.appendChild(vl);}
     if(d.nr)c1.appendChild(go('Răspuns la referat'+((d.referate||[]).length?' ('+d.referate.length+')':''),function(){refOpen(d,true);}));
@@ -580,11 +602,10 @@ function strip(x){return String(x==null?'':x).normalize('NFD').replace(/[̀-ͯ]/
     });
   }
   /* Răspunsul la un referat de completare, după șablonul firmei (Cerere_Referat_de_Completare.doc). Se păstrează la dosar, în
-     d.referate: {id, data (a referatului), birou, dc (data cererii), doc (data documentului), r1: [{t,p}] recepție, r2: [{t,p}] carte funciară}. */
-  var BIROURI=['BCPI Constanta','BCPI Mangalia','BCPI Medgidia'];
+     d.referate: {id, data (a referatului), judet, birou, dc (data cererii), doc (data documentului), r1: [{t,p}] recepție, r2: [{t,p}] carte funciară}. */
   var REF_DOC=['Plan de amplasament și delimitare a imobilului','Memoriu tehnic','Inventar de coordonate','Calculul analitic al suprafeței','Releveu','Plan de situație','Plan de încadrare în zonă','Descrieri topografice','Fișier CPXML','Declarație pe propria răspundere','Act de proprietate','Extras de carte funciară','Certificat de atestare fiscală','Copie act de identitate'];
-  function refNew(d){return {id:'rf'+Date.now().toString(36),data:'',birou:birouOf(d),dc:d.data||'',doc:iso(today()),r1:[{t:'',p:''}],r2:[{t:'',p:''}]};}
-  function refCopy(x){var c=JSON.parse(JSON.stringify(x));['r1','r2'].forEach(function(k){if(!c[k]||!c[k].length)c[k]=[{t:'',p:''}];});return c;}
+  function refNew(d){var j=judetOf(d);return {id:'rf'+Date.now().toString(36),data:'',judet:j,birou:j?birouIn(d,j):'',dc:d.data||'',doc:iso(today()),r1:[{t:'',p:''}],r2:[{t:'',p:''}]};}
+  function refCopy(x){var c=JSON.parse(JSON.stringify(x));['r1','r2'].forEach(function(k){if(!c[k]||!c[k].length)c[k]=[{t:'',p:''}];});c.judet=refJudet(c);c.birou=refBirou(c);return c;}
   function refOpen(d,force){
     if(refId===d.id&&!force){refId=null;refDraft=null;render();return;}
     var l=d.referate||[];refId=d.id;noteId=null;regId=null;refDraft=l.length?refCopy(l[l.length-1]):refNew(d);render();
@@ -602,12 +623,12 @@ function strip(x){return String(x==null?'':x).normalize('NFD').replace(/[̀-ͯ]/
       function dt(i){return i?i.slice(8,10)+' / '+i.slice(5,7)+' / '+i.slice(0,4):'...... / ...... / ..............';}
       function docs(l){l=l.filter(function(q){return q.t;});if(!l.length)return {text:'Nu este cazul.',margin:[14,3,0,0]};
         return {margin:[0,3,0,0],stack:l.map(function(q,i){return {unbreakable:true,margin:[0,2,0,0],columns:[{width:22,text:(i+1)+'.'},{width:'*',text:q.t},{width:78,text:refPages(q.p),alignment:'right'}],columnGap:4};})};}
-      var birou=x.birou?x.birou.replace(/^BCPI /,'').replace('Constanta','Constanța').toUpperCase():'...............................';
+      var birou=x.birou.toLocaleUpperCase('ro'),ofic=x.judet.toLocaleUpperCase('ro');
       var doc={pageSize:'A4',pageMargins:[90,56,90,56],defaultStyle:{font:'Serif',fontSize:12,lineHeight:1.08},info:{title:'Răspuns la referatul de completare – dosar '+d.nr,author:'eSurvey GeoControl'},
         content:[
           {image:r[3],width:66,alignment:'center',margin:[0,0,0,14]},
           {text:'Către:'},
-          {text:'OFICIUL DE CADASTRU ȘI PUBLICITATE IMOBILIARĂ CONSTANȚA',alignment:'center'},
+          {text:'OFICIUL DE CADASTRU ȘI PUBLICITATE IMOBILIARĂ '+ofic,alignment:'center'},
           {text:'BIROUL DE CADASTRU ȘI PUBLICITATE IMOBILIARĂ '+birou,alignment:'center'},
           {text:'DOSAR NR. '+d.nr+' - '+dt(x.dc),margin:[0,26,0,26]},
           {text:'Subsemnatul, ing. Ionescu Gabriel Mihai, autorizat ANCPI seria RO-B-F nr. 2146, având în vedere referatul de completare din data de '+dt(x.data)+', la cererea înregistrată sub numărul de mai sus, am prezentat spre completare următoarele documente:'},
@@ -631,7 +652,11 @@ function strip(x){return String(x==null?'':x).normalize('NFD').replace(/[̀-ͯ]/
       so.value=old.some(function(q){return q.id===x.id;})?x.id:'';so.onchange=function(){var q=old.filter(function(z){return z.id===so.value;})[0];refDraft=q?refCopy(q):refNew(d);render();};fld('Răspuns',so);}
     function date(lbl,key,id){var i=el('input');i.className='dmy';i.id=id;fld(lbl,i);initDmy(i);dset(i,x[key]);function up(){x[key]=dget(i)||'';}i.addEventListener('input',up);i.addEventListener('change',up);i.addEventListener('blur',up);return i;}
     var iD=date('Data referatului','data','ref-data');
-    var sb=el('select');var o0=el('option',null,'alege biroul');o0.value='';sb.appendChild(o0);BIROURI.forEach(function(b){var o=el('option',null,b.replace('Constanta','Constanța'));o.value=b;sb.appendChild(o);});sb.value=x.birou;sb.onchange=function(){x.birou=sb.value;};fld('Biroul',sb);
+    var sj=el('select');sj.id='ref-judet';var oj=el('option',null,'alege județul');oj.value='';sj.appendChild(oj);Object.keys(BCPI).forEach(function(j){sj.appendChild(el('option',null,j));});sj.value=x.judet;fld('Oficiul (județul)',sj);
+    var sb=el('input');sb.id='ref-birou';sb.value=x.birou;sb.placeholder='alege sau scrie';sb.setAttribute('list','ref-birouri');sb.oninput=function(){x.birou=sb.value;};fld('Biroul (BCPI)',sb);
+    var bl=el('datalist');bl.id='ref-birouri';w.appendChild(bl);
+    function birouri(){bl.textContent='';(BCPI[x.judet]||[]).forEach(function(b){var o=el('option');o.value=b;bl.appendChild(o);});}birouri();
+    sj.onchange=function(){x.judet=sj.value;x.birou=x.judet?birouIn(d,x.judet):'';sb.value=x.birou;birouri();};
     var iC=date('Data cererii','dc','ref-dc');date('Data documentului','doc','ref-doc');w.appendChild(g);
     var dl=el('datalist');dl.id='ref-docs';var seen={},all=[];
     state.dosare.forEach(function(z){(z.referate||[]).forEach(function(q){(q.r1||[]).concat(q.r2||[]).forEach(function(y){if(y.t)all.push(y.t);});});});
@@ -652,9 +677,10 @@ function strip(x){return String(x==null?'':x).normalize('NFD').replace(/[̀-ͯ]/
     var bt=el('div','btns'),er=el('div','status err');
     function keep(){
       function cl(l){return l.map(function(q){return {t:q.t.trim(),p:q.p};}).filter(function(q){return q.t;});}
-      var z={id:x.id,data:x.data,birou:x.birou,dc:x.dc,doc:x.doc,r1:cl(x.r1),r2:cl(x.r2)};
+      var z={id:x.id,data:x.data,judet:x.judet,birou:x.birou.trim().replace(/^BCPI\s+/i,''),dc:x.dc,doc:x.doc,r1:cl(x.r1),r2:cl(x.r2)};
       if(!z.data){er.textContent='Scrie data referatului (zz/ll/aaaa).';iD.focus();return null;}
-      if(!z.birou){er.textContent='Alege biroul de cadastru.';sb.focus();return null;}
+      if(!z.judet){er.textContent='Alege județul oficiului de cadastru.';sj.focus();return null;}
+      if(!z.birou){er.textContent='Alege sau scrie biroul de cadastru.';sb.focus();return null;}
       if(!z.dc){er.textContent='Scrie data cererii (zz/ll/aaaa).';iC.focus();return null;}
       if(!z.r1.length&&!z.r2.length){er.textContent='Scrie cel puțin un act sau document cerut prin referat.';return null;}
       if(!z.doc)z.doc=iso(today());

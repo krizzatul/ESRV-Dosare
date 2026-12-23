@@ -1,5 +1,9 @@
 # Noutăți eSurvey Dosare
 
+## 1.4.1 — lucrări și în alte județe
+- **Răspuns referat** are acum și oficiul: județul se ia din lucrarea legată sau după UAT (de obicei Constanța) și se poate schimba. Birourile se aleg din lista județului; dacă unul lipsește, se poate scrie.
+- **Verifică online** și Vizualizare arată județul dosarului, nu mereu Constanța.
+
 ## 1.4.0 — răspunsul la referatul de completare
 - **Răspuns referat**, în Dosare OCPI: butonul apare la dosarele cu „Necesită completări”; la celelalte e în Vizualizare. Scrii data referatului și actele cerute, cu numărul de pagini, iar aplicația face PDF-ul după șablonul firmei: oficiul, biroul, numărul și data cererii se completează singure.
 - O listă lipită din referat se împarte singură pe rânduri. Documentele folosite apar apoi ca sugestii.
