@@ -1,5 +1,9 @@
 # Noutăți eSurvey Dosare
 
+## 1.4.4 — pictogramă nouă
+- Pictograma are stilul comun al aplicațiilor eSurvey: în browser, în bara de sus, la autentificare și pe desktop.
+- Instalată din Chrome, aplicația se numește **eSurvey Dosare**. O scurtătură creată înainte își poate păstra numele și pictograma vechi; se șterge și se creează din nou.
+
 ## 1.4.3 — adresa publică fără port
 - La **Cont**, adresa din internet se arată fără `:443` când Server Manager (de la 1.55.0) publică aplicația pe portul obișnuit: `https://ocpi.esurvey.ro`. Pentru alt port rămâne ca înainte.
 

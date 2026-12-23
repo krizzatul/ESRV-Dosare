@@ -92,3 +92,17 @@ def test_2fa_oprit_admin_nou_fara_setup(anon, users):
     assert anon.post("/api/login", json={"username": "nou", "password": PASSWORD}).status_code == 200
     assert anon.get("/api/state/rev", headers={"X-Dosare-Request": "1"}).status_code == 200
 
+
+
+def test_pictograme_si_manifest_fara_autentificare(anon):
+    """Chrome ia numele și pictograma aplicației din manifest, înainte de autentificare."""
+    page = anon.get("/login").text
+    assert '<link rel="manifest" href="/static/manifest.json">' in page
+    m = anon.get("/static/manifest.json").json()
+    assert m["name"] == m["short_name"] == "eSurvey Dosare" and m["start_url"] == "/" and m["display"] == "standalone"
+    assert {i["sizes"] for i in m["icons"]} == {"192x192", "512x512"}
+    for src in [i["src"] for i in m["icons"]] + ["/static/icon-32.png", "/static/icon-64.png", "/static/apple-touch-icon.png"]:
+        r = anon.get(src)
+        assert r.status_code == 200 and r.content.startswith(b"\x89PNG"), src
+    ico = anon.get("/favicon.ico")
+    assert ico.status_code == 200 and ico.headers["content-type"] == "image/x-icon"
