@@ -85,6 +85,11 @@ textarea{resize:vertical;min-height:38px}
 .edit-note textarea{flex:1 1 240px}
 .edit-note.reg{align-items:end}
 .edit-note.reg .status{flex-basis:100%}
+.edit-note.reg [hidden]{display:none!important}
+.edit-note.reg .reg-pick{flex:1 1 100%}
+.edit-note.reg .reg-pick select{max-width:100%}
+.imp-pick{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;font-size:.88rem;color:var(--ink);font-weight:400}
+.imp-pick select{flex:0 1 340px;min-width:0}
 
 .stats{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:18px 16px;display:grid;gap:22px}
 .stats-head{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}

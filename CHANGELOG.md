@@ -1,5 +1,10 @@
 # Noutăți eSurvey Dosare
 
+## 1.2.0 — cereri depuse pe alt nume decât al clientului
+- **Înregistrează:** dacă dosarul a venit deja din eTerra pe alt nume (de exemplu firma proprietară), îl alegi din listă și cele două se unesc. Rămâne clientul tău, cu programarea, adresa și nr. CP legate, iar sub el apare „Cerere pe numele: …”. La fel se întâmplă dacă scrii un număr care există deja în listă.
+- **Import eTerra:** pentru dosarele noi din același UAT și de același tip cu o lucrare depusă și neînregistrată, importul întreabă dacă e acea lucrare, chiar dacă numele diferă.
+- Căutarea, Vizualizare și Export Excel includ titularul cererii.
+
 ## 1.1.3 — un singur loc pentru backup
 - Copiile zilnice din `data\copii`, aflate pe același disc cu datele, nu se mai fac. Backup-ul se setează doar din Administrare → Copii de siguranță; Istoricul păstrează în continuare toate versiunile. Copiile deja făcute rămân pe disc și pot fi șterse.
 
