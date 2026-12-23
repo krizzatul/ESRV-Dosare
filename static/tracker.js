@@ -188,8 +188,8 @@
       }else{
         var act=function(label,cls,to,msg){var b=el('button',cls,label);b.type='button';b.onclick=function(){d.stare=to;save(msg);};a.appendChild(b);};
         if(d.stare==='lucru'&&!d.nr){var rb=el('button','primary','Înregistrează');rb.type='button';rb.onclick=function(){regId=regId===d.id?null:d.id;noteId=null;render();};a.appendChild(rb);}
-        else if(d.stare==='lucru')act('Soluționat','primary','solutionat','Marcat soluționat.');
-        else if(d.stare==='solutionat'){act('Mută la finalizate','primary','final','Mutat la finalizate.');act('Redeschide',null,'lucru','Redeschis.');}
+        else if(d.stare==='lucru')act('Soluționat',null,'solutionat','Marcat soluționat.');
+        else if(d.stare==='solutionat'){act('Mută la finalizate',null,'final','Mutat la finalizate.');act('Redeschide',null,'lucru','Redeschis.');}
         else act('Redeschide',null,'lucru','Redeschis.');
         var nb=el('button',null,d.nota?'Editează nota':'Notă');nb.type='button';nb.onclick=function(){noteId=noteId===d.id?null:d.id;render();};
         var del=el('button',null,'Șterge');del.type='button';del.onclick=function(){confirmId=d.id;render();};
