@@ -1,4 +1,4 @@
-/* Generat de tools/din_artifact.py din pagina „Dosare OCPI”. Nu modifica aici: modifică pagina și generează din nou. */
+/* eSurvey Dosare — cele patru taburi: Dosare OCPI, Programare lucrări, Evidență lucrări și numere CP, RGI. Se modifică direct aici. */
 (function(){
   var state = window.DOSARE.state;
   var filter = 'lucru';

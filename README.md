@@ -47,14 +47,17 @@ redirecționează în router.
 
 ## Pagina
 
-`static/tracker.js`, `static/tracker.css` și `static/index.html` se generează din pagina din Claude:
+Codul din acest repository e sursa aplicației; interfața se modifică direct în fișierele din `static`:
 
-```powershell
-python tools\din_artifact.py "Dosare OCPI.html"
-```
+| Fișier | Rol |
+|---|---|
+| `index.html`, `tracker.js`, `tracker.css` | cele patru taburi |
+| `server.js` | citirea și salvarea datelor pe server, anunțul „a salvat altcineva” |
+| `cont.js`, `cont.css` | contul, 2FA, istoricul, administrarea |
+| `vendor/` | bibliotecile Excel/PDF și fonturile (nimic din CDN-uri) |
 
-Scriptul scoate datele (nu intră niciodată în repository), înlocuiește salvarea prin republicare cu salvarea pe server
-(`static/server.js`) și încarcă bibliotecile Excel/PDF și fonturile de pe server (`static/vendor`), nu din CDN-uri.
+Pagina veche „Dosare OCPI” din Claude a fost punctul de plecare al versiunii 1.0.0 și nu mai e folosită la
+dezvoltare. Datele din ea se pot încă importa: Administrare → Import date.
 
 ## Securitate
 

@@ -1,4 +1,4 @@
-/* Generat de tools/din_artifact.py din pagina „Dosare OCPI”. Nu modifica aici: modifică pagina și generează din nou. */
+/* eSurvey Dosare — aspectul taburilor. Se modifică direct aici. */
 :root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}
 /* Layout: registru de lucru — rezumat pe o linie, apoi lista dosarelor ordonată după termen, formular de adăugare la final */
 :root{
