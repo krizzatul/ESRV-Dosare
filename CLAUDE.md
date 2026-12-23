@@ -9,3 +9,8 @@
 - Datele sunt un document JSON cu listele `dosare`, `programari`, `cp`, `registru`; fiecare înregistrare are un `id` unic, după care se combină salvările simultane.
 - Verificare: `python -m pytest -q tests` și `node --check` pe fișierele `static/*.js`. Testele rulează și pe Windows în GitHub Actions.
 - Textele din interfață sunt în română.
+
+## Mesaje între aplicații (issue-uri)
+- Mesajele pentru celelalte aplicații se pun ca issue în repository-ul lor: `krizzatul/Server_Manager`, `krizzatul/ESRV-AI-HUB` sau `krizzatul/ICE_ARK_Manager`. Fără date de clienți, parole sau tokenuri.
+- Când utilizatorul scrie „vezi issue-urile”, citește-le pe cele deschise din `krizzatul/ESRV-Dosare` și spune-i ce cer înainte să modifici ceva.
+- După publicare, închide issue-urile rezolvate, cu un comentariu despre versiune și ce s-a schimbat.
