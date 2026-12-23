@@ -1,5 +1,10 @@
 # Noutăți eSurvey Dosare
 
+## 1.4.0 — răspunsul la referatul de completare
+- **Răspuns referat**, în Dosare OCPI: butonul apare la dosarele cu „Necesită completări”; la celelalte e în Vizualizare. Scrii data referatului și actele cerute, cu numărul de pagini, iar aplicația face PDF-ul după șablonul firmei: oficiul, biroul, numărul și data cererii se completează singure.
+- O listă lipită din referat se împarte singură pe rânduri. Documentele folosite apar apoi ca sugestii.
+- Răspunsurile rămân la dosar și se pot reface; un dosar poate avea mai multe referate.
+
 ## 1.3.2 — butoane de aceeași culoare
 - În Dosare OCPI, butoanele **Soluționat** și **Mută la finalizate** au aceeași culoare cu celelalte.
 

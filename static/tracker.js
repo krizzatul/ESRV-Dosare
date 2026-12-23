@@ -2,7 +2,7 @@
 (function(){
   var state = window.DOSARE.state;
   var filter = 'lucru';
-  var confirmId = null, noteId = null, regId = null, dView = null, dOthOpen = null;
+  var confirmId = null, noteId = null, regId = null, dView = null, dOthOpen = null, refId = null, refDraft = null;
   var saving = false;
   var query = '', limit = 50, year = '';
   var canSave = true;
@@ -93,6 +93,7 @@
     kv(c1,'Birou',birouOf(d)||'—');
     kv(c1,'Stare',{lucru:'În lucru',solutionat:'Soluționat',final:'Finalizat'}[d.stare]||d.stare);kv(c1,'Notă',d.nota);
     if(d.nr){var vl=el('a','linkpill','Verifică online nr. '+d.nr+' ↗');vl.href=URMARIRE_URL;vl.target='_blank';vl.rel='noopener';vl.onclick=function(){try{navigator.clipboard.writeText(String(d.nr)).catch(function(){});}catch(e){}setStatus(verifText(d)+' — numărul e copiat (Ctrl+V).');};c1.appendChild(vl);}
+    if(d.nr)c1.appendChild(go('Răspuns la referat'+((d.referate||[]).length?' ('+d.referate.length+')':''),function(){refOpen(d,true);}));
     box.appendChild(c1);
     var c2=el('div','rcol');c2.appendChild(el('div','eyebrow','Legături'));
     var px=state.programari.filter(function(x){return x.dosarId===d.id;})[0],poss=false;
@@ -133,6 +134,7 @@
     if(/plat[ăa] ne[îi]nregistrat/i.test(p.nota||''))p.nota='';
     if(t.nota&&t.nota!==p.nota){if(!p.nota&&t.autoNota)p.autoNota=t.autoNota;p.nota=[p.nota,t.nota].filter(Boolean).join(' · ');}
     if(!p.cpId&&t.cpId)p.cpId=t.cpId;
+    if(!p.referate&&t.referate)p.referate=t.referate;
     state.dosare=state.dosare.filter(function(x){return x!==t;});
   }
   function dAddr(d){
@@ -196,6 +198,7 @@
         var vz=el('button',dView===d.id?'primary':null,'Vizualizare');vz.type='button';vz.setAttribute('aria-expanded',dView===d.id?'true':'false');vz.onclick=function(){dView=dView===d.id?null:d.id;render();};
         var ed=el('button',null,'Editează');ed.type='button';ed.onclick=function(){dEdit(d);};
         if(d.nr&&d.stare!=='final'){var vo=el('button',null,'Verifică online');vo.type='button';vo.title='Deschide urmarire-cerere.ancpi.ro și copiază nr. cererii';vo.onclick=function(){verifOnline(d);};a.insertBefore(vo,a.firstChild);}
+        if(d.nr&&d.stare==='lucru'&&((d.referate||[]).length||/complet[aă]r/i.test(d.nota||''))){var rfb=el('button',refId===d.id?'primary':null,'Răspuns referat');rfb.type='button';rfb.onclick=function(){refOpen(d);};a.insertBefore(rfb,a.firstChild);}
         a.insertBefore(vz,a.firstChild);a.appendChild(ed);a.appendChild(nb);a.appendChild(del);
       }
       if(saving||!canSave)Array.prototype.forEach.call(a.querySelectorAll('button'),function(b){b.disabled=true;});
@@ -240,6 +243,7 @@
         sv.onclick=function(){d.nota=ta.value.trim();noteId=null;save('Notă salvată.');};
         en.appendChild(ta);en.appendChild(sv);r.appendChild(en);
       }
+      if(refId===d.id&&refDraft)r.appendChild(refPanel(d));
       if(dView===d.id)r.appendChild(dDetail(d));
       board.appendChild(r);
     });
@@ -574,6 +578,93 @@ function strip(x){return String(x==null?'':x).normalize('NFD').replace(/[̀-ͯ]/
         return dl.save({filename:'Acte necesare - '+nm+'.pdf',data:buf});
       });
     });
+  }
+  /* Răspunsul la un referat de completare, după șablonul firmei (Cerere_Referat_de_Completare.doc). Se păstrează la dosar, în
+     d.referate: {id, data (a referatului), birou, dc (data cererii), doc (data documentului), r1: [{t,p}] recepție, r2: [{t,p}] carte funciară}. */
+  var BIROURI=['BCPI Constanta','BCPI Mangalia','BCPI Medgidia'];
+  var REF_DOC=['Plan de amplasament și delimitare a imobilului','Memoriu tehnic','Inventar de coordonate','Calculul analitic al suprafeței','Releveu','Plan de situație','Plan de încadrare în zonă','Descrieri topografice','Fișier CPXML','Declarație pe propria răspundere','Act de proprietate','Extras de carte funciară','Certificat de atestare fiscală','Copie act de identitate'];
+  function refNew(d){return {id:'rf'+Date.now().toString(36),data:'',birou:birouOf(d),dc:d.data||'',doc:iso(today()),r1:[{t:'',p:''}],r2:[{t:'',p:''}]};}
+  function refCopy(x){var c=JSON.parse(JSON.stringify(x));['r1','r2'].forEach(function(k){if(!c[k]||!c[k].length)c[k]=[{t:'',p:''}];});return c;}
+  function refOpen(d,force){
+    if(refId===d.id&&!force){refId=null;refDraft=null;render();return;}
+    var l=d.referate||[];refId=d.id;noteId=null;regId=null;refDraft=l.length?refCopy(l[l.length-1]):refNew(d);render();
+    var e=document.getElementById('ref-data');if(e)e.focus();
+  }
+  function refPages(p){var n=parseInt(p,10);if(!n)return '';return n===1?'(1 pagină)':'('+n+(n%100===0||n%100>19?' de':'')+' pagini)';}
+  function refB64(u){return fetch(u).then(function(x){if(!x.ok)throw new Error('Nu am putut încărca fișierele pentru PDF.');return x.blob();}).then(function(b){
+    return new Promise(function(res,rej){var f=new FileReader();f.onload=function(){res(String(f.result));};f.onerror=rej;f.readAsDataURL(b);});});}
+  function refPdf(d,x){
+    return Promise.all([loadPdfMake(),dlP,refB64('/static/vendor/fonts/LiberationSerif-Regular.ttf'),refB64('/static/vendor/antet-ancpi.jpeg')]).then(function(r){
+      var pm=r[0],dl=r[1];if(!dl)throw new Error('Descărcarea fișierelor nu e disponibilă aici.');
+      pm.vfs['LiberationSerif-Regular.ttf']=r[2].split(',')[1];
+      var S={normal:'LiberationSerif-Regular.ttf',bold:'LiberationSerif-Regular.ttf',italics:'LiberationSerif-Regular.ttf',bolditalics:'LiberationSerif-Regular.ttf'};
+      var R={normal:'Roboto-Regular.ttf',bold:'Roboto-Medium.ttf',italics:'Roboto-Italic.ttf',bolditalics:'Roboto-MediumItalic.ttf'};
+      function dt(i){return i?i.slice(8,10)+' / '+i.slice(5,7)+' / '+i.slice(0,4):'...... / ...... / ..............';}
+      function docs(l){l=l.filter(function(q){return q.t;});if(!l.length)return {text:'Nu este cazul.',margin:[14,3,0,0]};
+        return {margin:[0,3,0,0],stack:l.map(function(q,i){return {unbreakable:true,margin:[0,2,0,0],columns:[{width:22,text:(i+1)+'.'},{width:'*',text:q.t},{width:78,text:refPages(q.p),alignment:'right'}],columnGap:4};})};}
+      var birou=x.birou?x.birou.replace(/^BCPI /,'').replace('Constanta','Constanța').toUpperCase():'...............................';
+      var doc={pageSize:'A4',pageMargins:[90,56,90,56],defaultStyle:{font:'Serif',fontSize:12,lineHeight:1.08},info:{title:'Răspuns la referatul de completare – dosar '+d.nr,author:'eSurvey GeoControl'},
+        content:[
+          {image:r[3],width:66,alignment:'center',margin:[0,0,0,14]},
+          {text:'Către:'},
+          {text:'OFICIUL DE CADASTRU ȘI PUBLICITATE IMOBILIARĂ CONSTANȚA',alignment:'center'},
+          {text:'BIROUL DE CADASTRU ȘI PUBLICITATE IMOBILIARĂ '+birou,alignment:'center'},
+          {text:'DOSAR NR. '+d.nr+' - '+dt(x.dc),margin:[0,26,0,26]},
+          {text:'Subsemnatul, ing. Ionescu Gabriel Mihai, autorizat ANCPI seria RO-B-F nr. 2146, având în vedere referatul de completare din data de '+dt(x.data)+', la cererea înregistrată sub numărul de mai sus, am prezentat spre completare următoarele documente:'},
+          {text:'I. Documente privind recepționarea documentației cadastrale:',margin:[0,16,0,0]},docs(x.r1),
+          {text:'II. Documente privind înscrierea în cartea funciară:',margin:[0,16,0,0]},docs(x.r2),
+          {unbreakable:true,stack:[
+            {text:'Solicit introducerea în lucru a cererii înregistrate sub numărul de mai sus, în vederea recepționării / înscrierii în cartea funciară.',margin:[0,20,0,0]},
+            {text:'Data: '+dt(x.doc),margin:[0,28,0,0]},
+            {text:'Ing. Ionescu Gabriel Mihai',alignment:'center',margin:[0,28,0,0]},{text:'Aut. Seria RO-B-F Nr. 2146',alignment:'center',fontSize:11}]}
+        ]};
+      return new Promise(function(res,rej){try{pm.createPdf(doc,null,{Roboto:R,Serif:S},pm.vfs).getBuffer(function(b){res(b);});}catch(e){rej(e);}}).then(function(b){
+        return dl.save({filename:'Raspuns referat - '+d.nr+' - '+String(d.client||'').replace(/[\\/:*?"<>|]+/g,' ').trim()+'.pdf',data:b});});
+    });
+  }
+  function refPanel(d){
+    var x=refDraft,w=el('div','acte refp'),old=d.referate||[];
+    var h=el('div','acte-h');h.appendChild(el('b',null,'Răspuns la referatul de completare – nr. '+d.nr));w.appendChild(h);
+    var g=el('div','ref-g');
+    function fld(lbl,node){var l=el('label',null,lbl);l.appendChild(node);g.appendChild(l);return node;}
+    if(old.length){var so=el('select');old.forEach(function(q,i){var o=el('option',null,'Referat din '+(fmt(q.data)||'—'));o.value=q.id;so.appendChild(o);});var on=el('option',null,'Referat nou');on.value='';so.appendChild(on);
+      so.value=old.some(function(q){return q.id===x.id;})?x.id:'';so.onchange=function(){var q=old.filter(function(z){return z.id===so.value;})[0];refDraft=q?refCopy(q):refNew(d);render();};fld('Răspuns',so);}
+    function date(lbl,key,id){var i=el('input');i.className='dmy';i.id=id;fld(lbl,i);initDmy(i);dset(i,x[key]);function up(){x[key]=dget(i)||'';}i.addEventListener('input',up);i.addEventListener('change',up);i.addEventListener('blur',up);return i;}
+    var iD=date('Data referatului','data','ref-data');
+    var sb=el('select');var o0=el('option',null,'alege biroul');o0.value='';sb.appendChild(o0);BIROURI.forEach(function(b){var o=el('option',null,b.replace('Constanta','Constanța'));o.value=b;sb.appendChild(o);});sb.value=x.birou;sb.onchange=function(){x.birou=sb.value;};fld('Biroul',sb);
+    var iC=date('Data cererii','dc','ref-dc');date('Data documentului','doc','ref-doc');w.appendChild(g);
+    var dl=el('datalist');dl.id='ref-docs';var seen={},all=[];
+    state.dosare.forEach(function(z){(z.referate||[]).forEach(function(q){(q.r1||[]).concat(q.r2||[]).forEach(function(y){if(y.t)all.push(y.t);});});});
+    all.concat(REF_DOC).forEach(function(t){var k=strip(t);if(seen[k])return;seen[k]=1;var o=el('option');o.value=t;dl.appendChild(o);});w.appendChild(dl);
+    function sect(title,key){
+      var b=el('div','ref-s');b.appendChild(el('div','eyebrow',title));
+      x[key].forEach(function(q,i){var ro=el('div','ref-r');ro.appendChild(el('span','n',(i+1)+'.'));
+        var t=el('input');t.value=q.t;t.setAttribute('list','ref-docs');t.placeholder='Actul sau documentul cerut prin referat';t.setAttribute('aria-label','Document '+(i+1));t.id='ref-'+key+'-'+i;
+        t.addEventListener('input',function(){q.t=t.value;});
+        t.addEventListener('paste',function(ev){var ls=((ev.clipboardData&&ev.clipboardData.getData('text'))||'').split(/\r?\n/).map(function(v){return v.replace(/^\s*(?:[-–•*]|\d{1,2}[.)])\s*/,'').trim();}).filter(Boolean);
+          if(ls.length<2)return;ev.preventDefault();x[key].splice.apply(x[key],[i,q.t.trim()?0:1].concat(ls.map(function(v){return {t:v,p:''};})));render();});
+        var p=el('input','pg');p.value=q.p;p.inputMode='numeric';p.placeholder='pag.';p.maxLength=4;p.setAttribute('aria-label','Număr de pagini');p.addEventListener('input',function(){p.value=p.value.replace(/\D/g,'');q.p=p.value;});
+        var rm=el('button',null,'×');rm.type='button';rm.setAttribute('aria-label','Scoate rândul '+(i+1));rm.onclick=function(){x[key].splice(i,1);if(!x[key].length)x[key].push({t:'',p:''});render();};
+        ro.appendChild(t);ro.appendChild(p);ro.appendChild(rm);b.appendChild(ro);});
+      var ad=el('button',null,'+ document');ad.type='button';ad.onclick=function(){x[key].push({t:'',p:''});render();var e=document.getElementById('ref-'+key+'-'+(x[key].length-1));if(e)e.focus();};b.appendChild(ad);w.appendChild(b);
+    }
+    sect('I. Recepționarea documentației cadastrale','r1');sect('II. Înscrierea în cartea funciară','r2');
+    var bt=el('div','btns'),er=el('div','status err');
+    function keep(){
+      function cl(l){return l.map(function(q){return {t:q.t.trim(),p:q.p};}).filter(function(q){return q.t;});}
+      var z={id:x.id,data:x.data,birou:x.birou,dc:x.dc,doc:x.doc,r1:cl(x.r1),r2:cl(x.r2)};
+      if(!z.data){er.textContent='Scrie data referatului (zz/ll/aaaa).';iD.focus();return null;}
+      if(!z.birou){er.textContent='Alege biroul de cadastru.';sb.focus();return null;}
+      if(!z.dc){er.textContent='Scrie data cererii (zz/ll/aaaa).';iC.focus();return null;}
+      if(!z.r1.length&&!z.r2.length){er.textContent='Scrie cel puțin un act sau document cerut prin referat.';return null;}
+      if(!z.doc)z.doc=iso(today());
+      var l=(d.referate||[]).slice(),k=-1;l.forEach(function(q,i){if(q.id===z.id)k=i;});if(k<0)l.push(z);else l[k]=z;d.referate=l;refDraft=refCopy(z);return z;
+    }
+    var pb=el('button','primary','Generează PDF');pb.type='button';pb.onclick=function(){var z=keep();if(!z)return;pb.disabled=true;
+      refPdf(d,z).then(function(){save('Răspunsul la referat a fost generat și salvat la dosarul '+d.nr+'.');},function(e){pb.disabled=false;setStatus((e&&e.message)||'PDF-ul nu a putut fi generat.',true);});};
+    var sv=el('button',null,'Salvează');sv.type='button';sv.onclick=function(){if(keep())save('Răspunsul la referat a fost salvat la dosarul '+d.nr+'.');};
+    var cx=el('button',null,'Închide');cx.type='button';cx.onclick=function(){refId=null;refDraft=null;render();};
+    bt.appendChild(pb);bt.appendChild(sv);bt.appendChild(cx);w.appendChild(bt);w.appendChild(er);return w;
   }
   function actePanel(x){
     var d=acteDraft,w=el('div','acte');

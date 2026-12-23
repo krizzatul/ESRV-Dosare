@@ -89,4 +89,4 @@ python -m pytest -q tests      # testele folosesc un dosar de date temporar
 python -m app.main             # pornire manuală
 ```
 
-Bibliotecile din `static/vendor`: SheetJS (xlsx 0.18.5, Apache-2.0), pdfmake 0.2.7 (MIT), fonturile IBM Plex (OFL).
+Bibliotecile din `static/vendor`: SheetJS (xlsx 0.18.5, Apache-2.0), pdfmake 0.2.7 (MIT), fonturile IBM Plex și Liberation Serif (OFL).
