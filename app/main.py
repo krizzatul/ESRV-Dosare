@@ -119,10 +119,12 @@ def index(request: Request):
 
 @app.get("/login", response_class=HTMLResponse)
 def login_page(request: Request):
-    if not external(request):
+    """Câmpul pentru cod: din internet, obligatoriu; în birou, doar cu 2FA pornit și opțional (conturile fără 2FA îl lasă gol)."""
+    ext = external(request)
+    if not ext and not auth.twofa_on():
         return FileResponse(STATIC_DIR / "login.html")
-    h = (STATIC_DIR / "login.html").read_text(encoding="utf-8")         # din internet codul se cere de la început
-    return HTMLResponse(h.replace('maxlength="7" hidden>', 'maxlength="7" required>'))
+    h = (STATIC_DIR / "login.html").read_text(encoding="utf-8")
+    return HTMLResponse(h.replace('maxlength="7" hidden>', 'maxlength="7" required>' if ext else 'maxlength="7">'))
 
 
 @app.get("/favicon.ico", include_in_schema=False)
@@ -164,17 +166,15 @@ async def api_login(request: Request):
         audit(username, "login", "cont blocat temporar", ip, ok=False)
         _err(ValueError("Contul e blocat temporar după prea multe încercări greșite."), 429)
     if ext:
-        res = "ok" if await run_in_threadpool(auth.check_login_external, username, str(d.get("password", "")), str(d.get("code", ""))) else ""
+        res = await run_in_threadpool(auth.check_login_external, username, str(d.get("password", "")), str(d.get("code", "")))
     else:
         res = await run_in_threadpool(auth.check_login, username, str(d.get("password", "")), str(d.get("code", "")))
-    if res == "need_code":
-        return {"need_code": True}
     if res != "ok":
         auth.register_failure(ip)
         if username in auth.get_users():
             auth.register_user_failure(acc)
-        audit(username, "login", "date greșite" + (" (din internet)" if ext else ""), ip, ok=False)
-        _err(ValueError("Utilizator, parolă sau cod 2FA greșit." + (" Un cont fără 2FA nu poate intra din afara biroului: activează-l din birou, la Cont."
+        audit(username, "login", ("cod 2FA greșit sau lipsă, după o parolă corectă" if res == "bad_code" else "date greșite") + (" (din internet)" if ext else ""), ip, ok=False)
+        _err(ValueError(("Utilizator, parolă sau cod 2FA greșit." if ext or auth.twofa_on() else "Utilizator sau parolă greșită.") + (" Un cont fără 2FA nu poate intra din afara biroului: activează-l din birou, la Cont."
                                                                     if ext else "")), 401)
     auth.clear_failures(ip)
     mfa = ext or (auth.twofa_on() and auth.has_totp(username))

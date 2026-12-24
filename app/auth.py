@@ -268,15 +268,18 @@ def needs_2fa_setup(username: str) -> bool:
     return u.get("role") == "admin" and not u.get("totp")
 
 
-def check_login_external(username: str, password: str, code: str) -> bool:
-    """Din internet: parola și codul 2FA împreună, fără să spunem care e greșit. Un cont fără 2FA nu poate intra."""
+def check_login_external(username: str, password: str, code: str) -> str:
+    """Din internet: parola și codul 2FA împreună. Un cont fără 2FA nu poate intra. Rezultatul e ca la check_login."""
     u = get_users().get(username)
     ok = verify_password(password, u["password"] if u else _DUMMY_HASH)
-    return bool(ok and u and u.get("totp") and verify_code(username, code, force=True))
+    if not ok or not u or not u.get("totp"):
+        return ""
+    return "ok" if verify_code(username, code, force=True) else "bad_code"
 
 
 def check_login(username: str, password: str, code: str) -> str:
-    """„ok”, „need_code” (parola e bună, lipsește codul 2FA) sau „” (date greșite).
+    """„ok”, „bad_code” (parola e bună, codul 2FA e greșit sau lipsește) sau „” (date greșite).
+    „bad_code” e doar pentru jurnal: cine se autentifică primește același răspuns ca la o parolă greșită.
     2FA e cerut celor care îl au: obligatoriu pentru administratori, opțional pentru utilizatori."""
     u = get_users().get(username)
     # calculăm hash-ul și pentru conturi inexistente, ca timpul de răspuns să nu le trădeze
@@ -285,9 +288,7 @@ def check_login(username: str, password: str, code: str) -> str:
         return ""
     if not u.get("totp") or not twofa_on():
         return "ok"
-    if not (code or "").strip():
-        return "need_code"
-    return "ok" if verify_code(username, code) else ""
+    return "ok" if verify_code(username, code) else "bad_code"
 
 
 def verify_code(username: str, code: str, force: bool = False) -> bool:

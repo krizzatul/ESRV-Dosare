@@ -1,5 +1,10 @@
 # Noutăți eSurvey Dosare
 
+## 1.4.6 — autentificarea nu spune ce e greșit nici în birou
+- Când 2FA e pornit și în birou, câmpul pentru cod se vede de la început, iar un cod lipsă dă același mesaj ca o parolă greșită. Conturile fără 2FA îl lasă gol.
+- Când 2FA e oprit în birou, mesajul e „Utilizator sau parolă greșită.”
+- Jurnalul arată separat „cod 2FA greșit sau lipsă, după o parolă corectă”: cineva știe parola acelui cont.
+
 ## 1.4.5 — pagina de autentificare în stilul comun
 - Pagina de autentificare arată ca în celelalte aplicații: doar pictograma, numele și câmpurile, cu buton care arată parola.
 - Utilizatorul, parola și codul 2FA rămân pe aceeași pagină. Din internet, codul se cere tot de la început, ca nimeni să nu afle de afară că a nimerit parola.

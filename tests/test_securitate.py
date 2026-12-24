@@ -93,7 +93,6 @@ def test_2fa_oprit_admin_nou_fara_setup(anon, users):
     assert anon.get("/api/state/rev", headers={"X-Dosare-Request": "1"}).status_code == 200
 
 
-
 def test_pictograme_si_manifest_fara_autentificare(anon):
     """Chrome ia numele și pictograma aplicației din manifest, înainte de autentificare."""
     page = anon.get("/login").text

@@ -71,6 +71,35 @@ def test_adresa_fara_port_la_443(net):
     assert auth.public_url() == ""
 
 
+def _jurnal():
+    return auth.AUDIT_FILE.read_text(encoding="utf-8").splitlines()[-1]
+
+
+def test_in_birou_cu_2fa_raspunsul_nu_spune_ce_e_gresit(users):
+    CONFIG["twofa"] = True
+    page = office().get("/login").text
+    assert 'maxlength="7">' in page and 'maxlength="7" hidden' not in page     # câmpul se vede, dar nu e obligatoriu
+    auth.set_user("dan", PASSWORD, "")
+    assert login(office(), "", "dan").status_code == 200                       # cont fără 2FA: codul rămâne gol
+    fara_cod = login(office())
+    assert "după o parolă corectă" in _jurnal()
+    parola = login(office(), now(), pw="gresita-gresita")
+    assert "date greșite" in _jurnal()
+    assert fara_cod.status_code == parola.status_code == 401 and fara_cod.json() == parola.json()
+    assert parola.json() == login(office(), "", "nimeni").json()
+    assert login(office(), now()).status_code == 200
+
+
+def test_mesajul_in_birou_fara_2fa(users):
+    CONFIG["twofa"] = False
+    assert login(office(), pw="gresita-gresita").json()["detail"] == "Utilizator sau parolă greșită."
+
+
+def test_jurnalul_din_internet_arata_parola_corecta(net):
+    login(out(), "000000")
+    assert "după o parolă corectă (din internet)" in _jurnal()
+
+
 def test_cont_fara_2fa_nu_intra(net):
     auth.set_user("dan", PASSWORD, "")
     assert login(out(), "", "dan").status_code == 401 and login(out(), "123456", "dan").status_code == 401
