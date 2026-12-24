@@ -1,5 +1,8 @@
 # Noutăți eSurvey Dosare
 
+## 1.4.7 — culorile noi la autentificare
+- Pagina de autentificare e albastru-închis, cu butonul și conturul câmpului activ albastre, ca în celelalte aplicații. Verificarea parolei și a codului nu s-a schimbat.
+
 ## 1.4.6 — autentificarea nu spune ce e greșit nici în birou
 - Când 2FA e pornit și în birou, câmpul pentru cod se vede de la început, iar un cod lipsă dă același mesaj ca o parolă greșită. Conturile fără 2FA îl lasă gol.
 - Când 2FA e oprit în birou, mesajul e „Utilizator sau parolă greșită.”
