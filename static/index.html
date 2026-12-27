@@ -36,6 +36,7 @@
         <button type="button" id="export-btn" hidden>Export Excel</button>
         <button type="button" id="stats-btn" aria-expanded="false" aria-controls="stats">Statistici</button>
       </span>
+      <span class="prog-only" hidden><button type="button" id="p-stats-btn" aria-expanded="false" aria-controls="p-stats">Statistici</button></span>
     </div>
   </header>
   <nav class="tabs" role="tablist" aria-label="Secțiuni">
@@ -89,6 +90,7 @@
   </div>
 
   <div class="tabpane" id="tab-prog" role="tabpanel" aria-labelledby="tab-btn-prog" hidden>
+  <section class="stats" id="p-stats" aria-label="Statistici programare lucrări" hidden></section>
     <div class="toolbar">
       <div class="summary" id="p-summary"></div>
       <div class="finder">
@@ -149,7 +151,7 @@
       </div>
       <div class="form-foot">
         <span class="hint">Fără dată de începere, lucrarea apare la „Neprogramate”.</span>
-        <span class="btns"><button type="button" id="p-cancel" hidden>Renunță</button><button type="submit" class="primary" id="p-submit">Adaugă lucrarea</button></span>
+        <span class="btns"><button type="button" id="p-reset" title="Golește câmpurile completate">Resetează</button><button type="button" id="p-cancel" hidden>Renunță</button><button type="submit" class="primary" id="p-submit">Adaugă lucrarea</button></span>
       </div>
       <div class="cp-ask" id="p-cpask" role="alert" hidden></div>
     </form>

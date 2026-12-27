@@ -1,5 +1,11 @@
 # Noutăți eSurvey Dosare
 
+## 1.5.0 — Programare lucrări: statistici, bifa „Încasat integral” și ordinea listei
+- Butonul **Statistici**, pentru lucrările programate: câte sunt și în ce stare, valoarea, suma încasată și cea de încasat, plus grafice pe luni, tip, UAT și clienți. Anul e cel al primirii.
+- La lucrările finalizate care au un rest de plată, bifa **Încasat integral** arată că ai primit toată suma. Totalurile țin cont de ea. Lucrările finalizate înainte apar ca neîncasate până le bifezi.
+- Lucrările **În așteptare acte client** sunt ultimele, după cele neprogramate, iar în calendar apar separat.
+- Butonul **Resetează** golește formularul „Adaugă lucrare de preluat”.
+
 ## 1.4.7 — culorile noi la autentificare
 - Pagina de autentificare e albastru-închis, cu butonul și conturul câmpului activ albastre, ca în celelalte aplicații. Verificarea parolei și a codului nu s-a schimbat.
 

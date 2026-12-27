@@ -101,6 +101,11 @@ textarea{resize:vertical;min-height:38px}
 .kpi b{font-family:var(--font-data);font-size:1.5rem;font-variant-numeric:tabular-nums;line-height:1.1}
 .kpi span{font-size:.78rem;color:var(--muted)}
 .kpi.late b{color:var(--late)}
+.kpis.bani{grid-template-columns:repeat(auto-fit,minmax(190px,1fr))}
+.kpis.bani b{font-size:1.25rem}
+.kpi.due b{color:var(--soon)}
+.charts .chart{align-content:start}
+.charts .hbars{align-content:start}
 .charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:22px}
 .chart{display:grid;gap:10px;min-width:0}
 .chart h3{font-size:.72rem;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:0;font-weight:600}

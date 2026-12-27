@@ -335,6 +335,43 @@
   }
   document.getElementById('stats-btn').addEventListener('click',function(){statsOpen=!statsOpen;renderStats();});
 
+  /* ---- Statistici la Programare lucrări (anul = data primirii) ---- */
+  var pStatsOpen=false,pStatsYear='';
+  function renderPStats(){
+    var box=document.getElementById('p-stats'),btn=document.getElementById('p-stats-btn');
+    box.hidden=!pStatsOpen;btn.textContent=pStatsOpen?'Ascunde statisticile':'Statistici';btn.setAttribute('aria-expanded',pStatsOpen?'true':'false');
+    if(!pStatsOpen)return;
+    box.innerHTML='';
+    function py(x){return (x.primit||'').slice(0,4);}
+    var years={};state.programari.forEach(function(x){var y=py(x);if(y)years[y]=1;});var yl=Object.keys(years).sort();
+    if(pStatsYear&&!years[pStatsYear])pStatsYear='';
+    var head=el('div','stats-head');head.appendChild(el('h2',null,'Statistici programare lucrări'+(pStatsYear?' '+pStatsYear:' — toți anii')));
+    var ctl=el('div','stats-ctl'),sel=el('select');sel.id='p-stat-an';sel.setAttribute('aria-label','Anul primirii');
+    [''].concat(yl.slice().reverse()).forEach(function(y){var o=el('option',null,y||'Toți anii');o.value=y;if(y===pStatsYear)o.selected=true;sel.appendChild(o);});
+    sel.onchange=function(){pStatsYear=sel.value;renderPStats();};ctl.appendChild(sel);head.appendChild(ctl);box.appendChild(head);
+    var list=state.programari.filter(function(x){return !pStatsYear||py(x)===pStatsYear;});
+    function n(f){return list.filter(f).length;}
+    function kpis(rows,cls){var k=el('div','kpis'+(cls?' '+cls:''));rows.forEach(function(r){var t=el('div','kpi'+(r[2]?' '+r[2]:''));t.appendChild(el('b',null,String(r[1])));t.appendChild(el('span',null,r[0]));k.appendChild(t);});box.appendChild(k);}
+    var late=n(pLate),wait=n(pWaiting);
+    kpis([['Lucrări primite',list.length],['De preluat',n(function(x){return x.stare==='nou';})],['Restante',late,late?'late':''],['În lucru',n(function(x){return x.stare==='lucru'&&!pWaiting(x);})],['În așteptare acte client',wait],['Finalizate',n(function(x){return x.stare==='gata';})]]);
+    var val=0,inc=0,act=0,fin=0,nf=0,np=0;
+    list.forEach(function(x){var p=Number(x.pret)||0,r=pDue(x).rest;if(!x.pret){np++;inc+=Number(x.avans)||0;return;}
+      val+=p;inc+=p-r;if(x.stare==='gata'){fin+=r;if(r>0)nf++;}else act+=r;});
+    kpis([['Valoarea lucrărilor',lei(val)],['Încasat',lei(inc)],['De încasat, lucrări nefinalizate',lei(act),act?'due':''],['De încasat, lucrări finalizate'+(nf?' ('+nf+')':''),lei(fin),fin?'late':'']],'bani');
+    if(np)box.appendChild(el('div','sub',np===1?'O lucrare nu are preț trecut și nu intră în valoare.':np+' lucrări nu au preț trecut și nu intră în valoare.'));
+    var ch=el('div','charts');
+    if(pStatsYear){
+      var LN=['ian','feb','mar','apr','mai','iun','iul','aug','sep','oct','nov','dec'],mc=[0,0,0,0,0,0,0,0,0,0,0,0];
+      list.forEach(function(x){mc[+x.primit.slice(5,7)-1]++;});
+      ch.appendChild(vbars('Lucrări primite pe luni, '+pStatsYear,mc.map(function(v,i){return [LN[i],v,LN[i]+' '+pStatsYear];}),null,'lucrări'));
+    }else ch.appendChild(vbars('Lucrări primite pe ani',yl.map(function(y){return [y,state.programari.filter(function(x){return py(x)===y;}).length,y];}),null,'lucrări'));
+    ch.appendChild(hbars('Pe tip de lucrare',countBy(list,function(x){return x.lucrare;}),8));
+    ch.appendChild(hbars('Pe UAT',countBy(list,function(x){return x.uat;}),8));
+    ch.appendChild(hbars('Clienți cu cele mai multe lucrări',countBy(list,function(x){return x.client;}),10));
+    box.appendChild(ch);
+  }
+  document.getElementById('p-stats-btn').addEventListener('click',function(){pStatsOpen=!pStatsOpen;renderPStats();});
+
   /* ---- Import din exportul eTerra (XLS/XLSX/CSV) ---- */
   var impPlan=null;
   function nameCase(x){x=String(x==null?'':x).trim();if(!x||x==='—'||x!==x.toUpperCase())return x;var keep={SRL:1,SA:1,SC:1,PFA:1,II:1,IF:1,UAT:1,SNC:1,SCS:1,RA:1,ONG:1,CN:1,CNAIR:1,ANIF:1};if(/^ESURVEY GEOCONTROL/.test(x))return x.replace(/^ESURVEY GEOCONTROL/,'eSurvey GeoControl');return x.toLowerCase().replace(/[^\s\-.,()\/]+/g,function(w){var u=w.toUpperCase();if(keep[u.replace(/\./g,'')])return u;return w.charAt(0).toUpperCase()+w.slice(1);});}
@@ -513,6 +550,11 @@ function strip(x){return String(x==null?'':x).normalize('NFD').replace(/[̀-ͯ]/
   function monday(dt){var x=new Date(dt.getFullYear(),dt.getMonth(),dt.getDate());var w=(x.getDay()+6)%7;return addDays(x,-w);}
   function pActive(x){return x.stare!=='gata';}
   function pLate(x){return x.stare==='nou'&&x.start&&x.start<iso(today());}
+  function pWaiting(x){return x.stare==='lucru'&&x.ocpi==='etape'&&(x.etapa||1)===2;}
+  /* Suma rămasă de încasat. La lucrările în 2 etape, după etapa 1, prețul ei se consideră încasat. „incasat” = bifa de la lucrările finalizate. */
+  function pDue(x){var p=Number(x.pret)||0,a=Number(x.avans)||0,e1=false;
+    if(x.ocpi==='etape'&&x.stare!=='nou'&&(x.etapa||1)>=2&&Number(x.pret1)>0){var p1=Number(x.pret1);p=Math.max(p-p1,0);a=Math.max(a-p1,0);e1=true;}
+    return {p:p,a:a,e1:e1,rest:x.pret&&!x.incasat?Math.max(p-a,0):0};}
   function pMatch(x){if(!pQuery)return true;return (x.client+' '+(x.cp?'cp'+x.cp+' ':'')+(x.judet||'')+' '+(x.uat||'')+' '+(x.localitate||'')+' '+(x.tel||'')+' '+(x.adresa||'')+' '+(x.lucrare||'')+' '+(x.nota||'')).toLowerCase().indexOf(pQuery)>=0;}
   function pSort(a,b){var r=(P_RANK[a.prio]||1)-(P_RANK[b.prio]||1);if(r)return r;return (a.start||'9999')<(b.start||'9999')?-1:(a.start||'9999')>(b.start||'9999')?1:0;}
   function pList(){
@@ -782,7 +824,7 @@ function strip(x){return String(x==null?'':x).normalize('NFD').replace(/[̀-ͯ]/
   }
   function pGroupOf(x){
     if(x.stare==='gata')return [9,'Finalizate'];
-    if(x.stare==='lucru'&&x.ocpi==='etape'&&(x.etapa||1)===2)return [6,'În așteptare acte client'];
+    if(pWaiting(x))return [8,'În așteptare acte client'];
     if(pLate(x))return [0,'Restante — data estimată a trecut'];
     if(!x.start)return [7,'Neprogramate'];
     var t=iso(today()),tm=iso(addDays(today(),1)),endW=iso(addDays(monday(today()),6)),endNW=iso(addDays(monday(today()),13));
@@ -795,7 +837,7 @@ function strip(x){return String(x==null?'':x).normalize('NFD').replace(/[̀-ͯ]/
       g[k].a.sort(k==='9'?function(a,b){return (b.gataLa||'')<(a.gataLa||'')?-1:1;}:pSort).forEach(function(x){grp.appendChild(pRow(x));});board.appendChild(grp);});
   }
   function pCard(x){var b=el('button','ccard '+(x.prio||'normala')+(x.stare==='lucru'?(x.ocpi==='etape'&&(x.etapa||1)===2?' waiting':' st-lucru'):''));b.type='button';b.title=x.client+' · '+(x.lucrare||'')+' · '+(P_PRIO[x.prio]||'')+' · '+P_STARE[x.stare]+' (clic pentru editare)';
-    b.appendChild(el('b',null,x.client));b.appendChild(el('span',null,x.lucrare||''));var m=[x.uat?x.uat+(x.judet&&x.judet!=='Constanța'?' ('+JUD[x.judet]+')':''):'',P_PRIO[x.prio]].filter(Boolean).join(' · ');b.appendChild(el('span',null,m));if(x.pret){var rr=(Number(x.pret)||0)-(Number(x.avans)||0);b.appendChild(el('span',null,rr>0?'Rest '+lei(rr):'Achitat'));}b.onclick=function(){pEdit(x);};return b;}
+    b.appendChild(el('b',null,x.client));b.appendChild(el('span',null,x.lucrare||''));var m=[x.uat?x.uat+(x.judet&&x.judet!=='Constanța'?' ('+JUD[x.judet]+')':''):'',P_PRIO[x.prio]].filter(Boolean).join(' · ');b.appendChild(el('span',null,m));if(x.pret){var rr=x.incasat?0:(Number(x.pret)||0)-(Number(x.avans)||0);b.appendChild(el('span',null,rr>0?'Rest '+lei(rr):'Achitat'));}b.onclick=function(){pEdit(x);};return b;}
   function renderPCal(board,list){
     if(!pWeek)pWeek=monday(today());
     var nav=el('div','cal-nav');
@@ -808,8 +850,8 @@ function strip(x){return String(x==null?'':x).normalize('NFD').replace(/[̀-ͯ]/
       var col=el('div','cal-day'+(di===tIso?' today':'')+(i>=5?' weekend':''));var h=el('div','h');h.appendChild(el('span',null,ZILE[day.getDay()]));h.appendChild(el('span',null,day.getDate()+' '+LUNI[day.getMonth()]));col.appendChild(h);
       var it=el('div','items');list.filter(function(x){return x.start===di;}).sort(pSort).forEach(function(x){it.appendChild(pCard(x));});col.appendChild(it);cal.appendChild(col);})(i);}
     board.appendChild(cal);
-    var late=list.filter(pLate),nodate=list.filter(function(x){return !x.start&&pActive(x);});
-    [['Restante (data estimată a trecut, încă nepreluate)',late],['Neprogramate',nodate]].forEach(function(z){if(!z[1].length)return;var ex=el('div','cal-extra');ex.appendChild(el('div','eyebrow',z[0]+' · '+z[1].length));var ch=el('div','chips');z[1].sort(pSort).forEach(function(x){ch.appendChild(pCard(x));});ex.appendChild(ch);board.appendChild(ex);});
+    var late=list.filter(pLate),nodate=list.filter(function(x){return !x.start&&pActive(x)&&!pWaiting(x);}),wait=list.filter(function(x){return !x.start&&pWaiting(x);});
+    [['Restante (data estimată a trecut, încă nepreluate)',late],['Neprogramate',nodate],['În așteptare acte client, fără dată',wait]].forEach(function(z){if(!z[1].length)return;var ex=el('div','cal-extra');ex.appendChild(el('div','eyebrow',z[0]+' · '+z[1].length));var ch=el('div','chips');z[1].sort(pSort).forEach(function(x){ch.appendChild(pCard(x));});ex.appendChild(ch);board.appendChild(ex);});
   }
   function money(v){return Number(String(v).replace(/\s/g,'').replace(/\.(?=\d{3}(\D|$))/g,'').replace(',','.'));}
   function lei(n){return n.toLocaleString('ro-RO',{maximumFractionDigits:2})+' lei';}
@@ -820,18 +862,21 @@ function strip(x){return String(x==null?'':x).normalize('NFD').replace(/[̀-ͯ]/
     if(x.ocpi==='etape'&&(x.pret1||x.pret3)){if(x.pret1)w.appendChild(el('span',null,'Etapa 1 '+lei(Number(x.pret1))));if(x.pret3)w.appendChild(el('span',null,'Etapa 2 '+lei(Number(x.pret3))+tx));}
     else if(!isNaN(pr))w.appendChild(el('span',null,'Preț '+lei(pr)));
     if(av)w.appendChild(el('span',null,'Avans '+lei(av)));
-    if(!isNaN(pr)){var r=pr-av;w.appendChild(el('span','rest'+(r>0?' due':''),r>0?'Rest '+lei(r)+tx:(tx?'Achitat (fără taxe OCPI)':'Achitat integral')));}
+    if(!isNaN(pr)&&pr>av&&(x.stare==='gata'||x.incasat)){
+      if(!x.incasat)w.appendChild(el('span','rest due','Rest '+lei(pr-av)+tx));
+      var ib=el('button','taxbtn incbtn'+(x.incasat?' ok':''),x.incasat?'☑ Încasat integral':'☐ Încasat integral');ib.type='button';ib.title=x.incasat?'Marchează că mai ai de încasat':'Marchează că ai încasat toată suma';ib.setAttribute('aria-pressed',x.incasat?'true':'false');
+      ib.disabled=saving||!canSave;ib.onclick=function(){if(x.incasat)delete x.incasat;else x.incasat=true;save(x.incasat?'Suma e încasată integral de la '+x.client+'.':'Mai e de încasat de la '+x.client+'.');};w.appendChild(ib);
+    }else if(!isNaN(pr)){var r=pr-av;w.appendChild(el('span','rest'+(r>0?' due':''),r>0?'Rest '+lei(r)+tx:(tx?'Achitat (fără taxe OCPI)':'Achitat integral')));}
     if(x.ocpi&&x.ocpi!=='nu'){var tb=el('button','taxbtn'+(x.taxeOk?' ok':''),(x.taxeOk?'☑':'☐')+' Taxe OCPI '+(x.taxeOk?'achitate':'neachitate'));tb.type='button';tb.title=x.taxeOk?'Marchează taxele OCPI ca neachitate':'Marchează taxele OCPI ca achitate';tb.setAttribute('aria-pressed',x.taxeOk?'true':'false');
       tb.disabled=saving||!canSave;tb.onclick=function(){if(x.taxeOk)delete x.taxeOk;else x.taxeOk=true;save('Taxe OCPI '+(x.taxeOk?'achitate':'neachitate')+' pentru '+x.client+'.');};w.appendChild(tb);}
     return w;
   }
   function renderPTotals(board,list){
-    var pr=0,av=0,n=0,e1=0;list.forEach(function(x){var p=Number(x.pret)||0,a=Number(x.avans)||0;
-      if(x.ocpi==='etape'&&x.stare!=='nou'&&(x.etapa||1)>=2&&Number(x.pret1)>0){var p1=Number(x.pret1);p=Math.max(p-p1,0);a=Math.max(a-p1,0);e1++;}
-      if(x.pret){pr+=p;n++;}av+=a;});
+    var pr=0,av=0,rest=0,n=0,e1=0,paid=false;list.forEach(function(x){var q=pDue(x);if(q.e1)e1++;
+      if(x.pret){pr+=q.p;n++;}if(x.incasat&&x.pret){paid=true;av+=Math.max(q.p,q.a);}else av+=q.a;rest+=q.rest;});
     if(!n&&!av)return;
     var t=el('div','ptotals');
-    t.appendChild(el('span',null,'Total preț: '+lei(pr)));t.appendChild(el('span',null,'Avansuri: '+lei(av)));t.appendChild(el('span','rest due','De încasat: '+lei(Math.max(pr-av,0))));
+    t.appendChild(el('span',null,'Total preț: '+lei(pr)));t.appendChild(el('span',null,(paid?'Încasat: ':'Avansuri: ')+lei(av)));t.appendChild(el('span','rest due','De încasat: '+lei(rest)));
     if(n<list.length)t.appendChild(el('span','sub',(list.length-n)+' fără preț'));
     if(e1)t.appendChild(el('span','sub','fără etapa 1 la '+e1+(e1===1?' lucrare în 2 etape':' lucrări în 2 etape')));
     board.appendChild(t);
@@ -894,13 +939,14 @@ function strip(x){return String(x==null?'':x).normalize('NFD').replace(/[̀-ͯ]/
   }
   document.getElementById('p-cpreg').addEventListener('input',function(){pCpChoice=null;pCpAskHide();});
   function pResetForm(){pCpChoice=null;pCpAskHide();document.getElementById('p-taxeok').checked=false;pEditId=null;PF.forEach(function(k){var e=document.getElementById('p-'+k);e.value=k==='prio'?'normala':k==='taxe'?'separat':k==='ocpi'?'da':k==='judet'?'Constanța':k==='lucrare'?e.options[0].value:'';if(k==='judet')fillUat('');});fillLoc(null);document.getElementById('p-cpreg').value='';document.getElementById('p-cpnr').value='';dset(document.getElementById('p-primit'),iso(today()));
-    document.getElementById('p-form-title').textContent='Adaugă lucrare de preluat';document.getElementById('p-submit').textContent='Adaugă lucrarea';document.getElementById('p-cancel').hidden=true;pEtFields();}
+    document.getElementById('p-form-title').textContent='Adaugă lucrare de preluat';document.getElementById('p-submit').textContent='Adaugă lucrarea';document.getElementById('p-cancel').hidden=true;document.getElementById('p-reset').hidden=false;pEtFields();}
   function pEdit(x){pEditId=x.id;PF.forEach(function(k){var e=document.getElementById('p-'+k);var v=x[k]||'';if(k==='lucrare'&&v&&![].some.call(e.options,function(o){return o.value===v;})){var o=document.createElement('option');o.textContent=v;e.appendChild(o);}if(k==='uat'){fillUat(v);return;}if(k==='localitate'){fillLoc(v);return;}if(k==='primit'||k==='start'){dset(e,v);return;}e.value=k==='prio'?(v||'normala'):k==='taxe'?(v||'separat'):k==='ocpi'?(v||'da'):k==='judet'?(v||'Constanța'):v;});
     document.getElementById('p-taxeok').checked=!!x.taxeOk;
     var lc=x.cpId&&state.cp.filter(function(c){return c.id===x.cpId;})[0];document.getElementById('p-cpreg').value=lc?(String(lc.an)===String(today().getFullYear())?String(lc.reg):lc.reg+'/'+lc.an):'';document.getElementById('p-cpnr').value=lc&&lc.cp?(String(lc.an)===String(today().getFullYear())?String(lc.cp):lc.cp+'/'+lc.an):'';
-    document.getElementById('p-form-title').textContent='Editează: '+x.client;document.getElementById('p-submit').textContent='Salvează modificările';document.getElementById('p-cancel').hidden=false;pEtFields();
+    document.getElementById('p-form-title').textContent='Editează: '+x.client;document.getElementById('p-submit').textContent='Salvează modificările';document.getElementById('p-cancel').hidden=false;document.getElementById('p-reset').hidden=true;pEtFields();
     var f=document.getElementById('p-form');f.scrollIntoView({block:'center'});document.getElementById('p-client').focus();}
   document.getElementById('p-cancel').addEventListener('click',pResetForm);
+  document.getElementById('p-reset').addEventListener('click',function(){pResetForm();setStatus('Formularul a fost golit.');document.getElementById('p-client').focus();});
   document.getElementById('p-judet').addEventListener('change',function(){fillUat('');});
   document.getElementById('p-uat').addEventListener('change',function(){fillLoc(null);});
   document.getElementById('p-lucrare').addEventListener('change',function(e){var o=document.getElementById('p-ocpi');if(o.value!=='etape')o.value=/^(Ridicare topografică|Trasare)$/.test(e.target.value)?'nu':'da';pEtFields();});
@@ -1349,13 +1395,13 @@ function strip(x){return String(x==null?'':x).normalize('NFD').replace(/[̀-ͯ]/
   function setTab(t,remember){
     curTab=TABS[t]?t:'dosare';
     Object.keys(TABS).forEach(function(k){document.getElementById('tab-'+k).hidden=curTab!==k;document.getElementById('tab-btn-'+k).setAttribute('aria-selected',curTab===k?'true':'false');});
-    document.querySelector('.dos-only').hidden=curTab!=='dosare';
+    document.querySelector('.dos-only').hidden=curTab!=='dosare';document.querySelector('.prog-only').hidden=curTab!=='prog';
     document.getElementById('page-h1').textContent=TABS[curTab];
     if(remember){try{localStorage.setItem('tab',curTab);}catch(e){}}
   }
   Object.keys(TABS).forEach(function(k){document.getElementById('tab-btn-'+k).addEventListener('click',function(){setTab(k,true);});});
   (function(){var t='dosare';try{t=localStorage.getItem('tab')||t;}catch(e){}if(/^#?programare/.test(location.hash))t='prog';if(/^#?cp/.test(location.hash))t='cp';setTab(t,false);})();
-  function render(){fillAllClients();renderProg();renderCp();renderReg();renderSummary();renderBoard();if(statsOpen)renderStats();document.getElementById('f-submit').disabled=saving||!canSave;}
+  function render(){fillAllClients();renderProg();renderCp();renderReg();renderSummary();renderBoard();if(statsOpen)renderStats();if(pStatsOpen)renderPStats();document.getElementById('f-submit').disabled=saving||!canSave;}
 
 
   function save(msg){
