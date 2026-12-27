@@ -113,7 +113,7 @@
     kv(c1,'Data cererii',d.data?fmt(d.data):'');
     var n=daysLeft(d);kv(c1,'Termen',d.termen?fmt(d.termen)+(d.stare==='lucru'&&!isNaN(n)?(n<0?' · depășit cu '+(-n)+(n===-1?' zi':' zile'):n===0?' · azi':' · în '+n+(n===1?' zi':' zile')):''):'—');
     kv(c1,'Oficiu / birou',[judetOf(d)?'OCPI '+judetOf(d):'',birouOf(d)].filter(Boolean).join(' · ')||'—');
-    kv(c1,'Stare',{lucru:'În lucru',solutionat:'Soluționat',final:'Finalizat'}[d.stare]+(dRespins(d)?' · respins':''));var rdA=dById(d.redepusDin),rdB=dRedep(d);if(rdA)kv(c1,'Redepunere după','nr. '+rdA.nr+' din '+fmt(rdA.data));if(rdB)kv(c1,'Redepus',rdB.nr?'nr. '+rdB.nr+' din '+fmt(rdB.data):'da, încă fără număr');kv(c1,'Notă',d.nota);
+    kv(c1,'Stare',{lucru:'În lucru',solutionat:'Soluționat',final:'Finalizat'}[d.stare]+(dRespins(d)?' · respins':''));var rdP=pRedep(d),rdA=dVechi(d),rdB=dRedep(d)||(rdP&&dById(rdP.dosarId));if(rdA)kv(c1,'Redepunere după','nr. '+rdA.nr+' din '+fmt(rdA.data));if(rdB)kv(c1,'Redepus',rdB.nr?'nr. '+rdB.nr+' din '+fmt(rdB.data):'da, încă fără număr');else if(rdP)kv(c1,'Redepunere','în Programare lucrări');if(rdP)c1.appendChild(go('Deschide lucrarea nouă în Programare',function(){dView=null;goProg(rdP);}));kv(c1,'Notă',d.nota);
     if(d.stare==='final'&&dCanRedep(d))c1.appendChild(go('Respins, redepune',function(){redepId=d.id;dView=null;render();}));
     if(d.nr){var vl=el('a','linkpill','Verifică online nr. '+d.nr+' ↗');vl.href=URMARIRE_URL;vl.target='_blank';vl.rel='noopener';vl.onclick=function(){try{navigator.clipboard.writeText(String(d.nr)).catch(function(){});}catch(e){}setStatus(verifText(d)+' — numărul e copiat (Ctrl+V).');};c1.appendChild(vl);}
     if(d.nr)c1.appendChild(go('Răspuns la referat'+((d.referate||[]).length?' ('+d.referate.length+')':''),function(){refOpen(d,true);}));
@@ -142,12 +142,15 @@
     box.appendChild(c2);return box;
   }
   function goProg(x){pFilter=x.stare==='gata'?'arhiva':'activ';pQuery=String(x.client||'').toLowerCase();document.getElementById('p-q').value=x.client||'';setTab('prog',true);render();window.scrollTo(0,0);}
-  /* Redepunere: dosarul nou ține minte în „redepusDin” dosarul respins, iar programarea legată se găsește prin el. */
+  /* Redepunere: dosarul respins trece în Programare lucrări ca lucrare nouă, care ține minte în „redepusDin” dosarul vechi.
+     (În 1.6.0 se crea direct un dosar nou, cu „redepusDin” în el; acelea se citesc în continuare.) */
   function dById(id){return id?state.dosare.filter(function(z){return z.id===id;})[0]||null:null;}
   function dRedep(d){return state.dosare.filter(function(z){return z.redepusDin===d.id;})[0]||null;}
+  function pRedep(d){return state.programari.filter(function(x){return x.redepusDin===d.id;})[0]||null;}
+  function dVechi(d){var x=state.programari.filter(function(y){return y.dosarId===d.id;})[0];return dById(d.redepusDin)||(x&&dById(x.redepusDin))||null;}
   function dProg(d){for(var k=0;d&&k<20;k++){var id=d.id,x=state.programari.filter(function(y){return y.dosarId===id;})[0];if(x)return x;d=dById(d.redepusDin);}return undefined;}
   function dRespins(d){return !!d.respins&&d.stare!=='lucru';}
-  function dCanRedep(d){return d.nr&&d.stare!=='lucru'&&!isExtr(d)&&!dRedep(d);}
+  function dCanRedep(d){return d.nr&&d.stare!=='lucru'&&!isExtr(d)&&!dRedep(d)&&!pRedep(d);}
   /* Folderul din care se ia adresa: cel legat sau, dacă dosarul nu e legat, singurul din același an cu numele clientului. */
   function dRedepSrc(d){
     var x=dProg(d),cp=dCp(d,x);if(cp||x)return {cp:cp,x:x,poss:false};
@@ -156,12 +159,13 @@
     return {cp:l.length===1?l[0]:null,x:undefined,poss:l.length===1};
   }
   function dRedepune(d){
-    var q=dRedepSrc(d),cp=q.cp,x=q.x,adr=(cp&&cp.adresa)||(x&&[x.localitate||x.uat,x.adresa].filter(Boolean).join(', '))||'',src=cp&&cp.uat?cp:x&&x.uat?{judet:x.judet,uat:x.uat,localitate:x.localitate,strada:x.adresa}:null;
-    var e=cpAlloc({adresa:adr||d.uat,tip:(cp&&cp.tip)||TIP_MAP[d.obiect]||LUCR2TIP[strip(d.obiect)]||'',client:d.client,data:iso(today()),loc:src?{judet:src.judet,uat:src.uat,localitate:src.localitate,strada:src.strada}:null},true);
-    var n={id:'rd'+Date.now().toString(36),client:d.client,uat:d.uat,obiect:d.obiect,nr:'',data:'',an:String(today().getFullYear()),termen:'',stare:'lucru',nota:'',redepusDin:d.id,cpId:e.id};
-    if(d.titular)n.titular=d.titular;
-    d.respins=true;d.stare='final';state.dosare.unshift(n);redepId=null;dView=null;filter='lucru';
-    save('Dosar nou pentru '+d.client+', cu CP '+e.cp+' și FOLDER '+e.reg+'/'+e.an+'. Cererea nr. '+d.nr+' e trecută ca respinsă.'+(q.poss?' Adresa e luată după nume din FOLDER '+cp.reg+'/'+cp.an+': verific-o.':adr?'':' Completează adresa în Evidență lucrări.'));
+    var q=dRedepSrc(d),cp=q.cp,x=q.x,src=x&&x.uat?x:cp&&cp.uat?cp:null,str='';
+    if(x&&x.adresa)str=x.adresa;
+    else if(cp){str=cp.strada||cp.adresa||'';if(!cp.strada){var pz=str.split(','),p0=strip(pz[0]).trim();if(pz.length>1&&(p0===strip(d.uat)||(cp.localitate&&p0===strip(cp.localitate))))str=pz.slice(1).join(',').trim();else if(p0===strip(d.uat))str='';}}
+    var n={id:'pr'+Date.now().toString(36),client:d.client,tel:(x&&x.tel)||(clientInfo(d.client)||{}).tel||'',judet:(src&&src.judet)||judetOf(d)||'Constanța',uat:(src&&src.uat)||d.uat||'',localitate:(src&&src.localitate)||'',adresa:str,
+      lucrare:(x&&x.lucrare)||d.obiect||'',ocpi:'da',prio:'normala',pret:'',pret1:'',pret3:'',taxe:'',avans:'',primit:iso(today()),start:'',nota:'',stare:'nou',redepusDin:d.id};
+    d.respins=true;d.stare='final';state.programari.push(n);redepId=null;dView=null;
+    save(d.client+' e în Programare lucrări, la „Neprogramate”. Cererea nr. '+d.nr+' e trecută ca respinsă.'+(q.poss&&str?' Adresa e luată după nume din FOLDER '+cp.reg+'/'+cp.an+': verific-o.':str?'':' Completează adresa.'));
   }
   var redepId=null;
   function dCp(d,x){var id=d.cpId||(x&&x.cpId);return id?state.cp.filter(function(z){return z.id===id;})[0]||null:null;}
@@ -213,7 +217,7 @@
 
       var c=el('div');c.appendChild(el('div','client',d.client));c.appendChild(el('div','sub',dAddr(d)));
       if(d.titular)c.appendChild(el('div','sub','Cerere pe numele: '+d.titular));
-      var rdV=dById(d.redepusDin);if(rdV)c.appendChild(el('div','sub','Redepunere după nr. '+rdV.nr+', respins'));
+      var rdV=dVechi(d);if(rdV)c.appendChild(el('div','sub','Redepunere după nr. '+rdV.nr+', respins'));
       if(d.nota){c.appendChild(el('div','note',d.nota));}
       r.appendChild(c);
 
@@ -234,14 +238,14 @@
         var no=el('button',null,'Renunță');no.type='button';no.onclick=function(){confirmId=null;render();};
         a.appendChild(yes);a.appendChild(no);
       }else if(redepId===d.id&&dCanRedep(d)){
-        var ry=el('button','primary','Confirmă: respins, redepun cu CP '+cpNext(iso(today()).slice(0,4))+' și FOLDER '+(cpMax(iso(today()).slice(0,4),'reg')+1));ry.type='button';ry.onclick=function(){dRedepune(d);};
+        var ry=el('button','primary','Confirmă: respins, trece în Programare lucrări');ry.type='button';ry.onclick=function(){dRedepune(d);};
         var rn0=el('button',null,'Renunță');rn0.type='button';rn0.onclick=function(){redepId=null;render();};
         a.appendChild(ry);a.appendChild(rn0);
       }else{
         var act=function(label,cls,to,msg){var b=el('button',cls,label);b.type='button';b.onclick=function(){d.stare=to;if(to==='lucru')delete d.respins;save(msg);};a.appendChild(b);};
         if(d.stare==='lucru'&&!d.nr){var rb=el('button','primary','Înregistrează');rb.type='button';rb.onclick=function(){regId=regId===d.id?null:d.id;noteId=null;render();};a.appendChild(rb);}
         else if(d.stare==='lucru')act('Soluționat',null,'solutionat','Marcat soluționat.');
-        else if(d.stare==='solutionat'){if(dCanRedep(d)){var rp=el('button',null,'Redepune');rp.type='button';rp.title='Dosar respins: preia datele într-un dosar nou';rp.onclick=function(){redepId=d.id;render();};a.appendChild(rp);}act('Mută la finalizate',null,'final','Mutat la finalizate.');act('Redeschide',null,'lucru','Redeschis.');}
+        else if(d.stare==='solutionat'){if(dCanRedep(d)){var rp=el('button',null,'Redepune');rp.type='button';rp.title='Dosar respins: preia datele într-o lucrare nouă, în Programare lucrări';rp.onclick=function(){redepId=d.id;render();};a.appendChild(rp);}act('Mută la finalizate',null,'final','Mutat la finalizate.');act('Redeschide',null,'lucru','Redeschis.');}
         else act('Redeschide',null,'lucru','Redeschis.');
         var nb=el('button',null,d.nota?'Editează nota':'Notă');nb.type='button';nb.onclick=function(){noteId=noteId===d.id?null:d.id;render();};
         var del=el('button',null,'Șterge');del.type='button';del.onclick=function(){confirmId=d.id;render();};
@@ -843,6 +847,7 @@ function strip(x){return String(x==null?'':x).normalize('NFD').replace(/[̀-ͯ]/
     var c=el('div');c.appendChild(el('div','client',x.client));
     var sub=[x.uat?x.uat+(x.localitate&&x.localitate!==x.uat?' – '+x.localitate:'')+(x.judet&&x.judet!=='Constanța'?', jud. '+x.judet:''):(x.judet&&x.judet!=='Constanța'?'jud. '+x.judet:''),x.adresa].filter(Boolean).join(' · ');if(sub)c.appendChild(el('div','sub',sub));
     if(x.tel)c.appendChild(el('div','contact',x.tel));
+    var rv=dById(x.redepusDin);if(rv)c.appendChild(el('div','sub','Redepunere după nr. '+rv.nr+', respins'));
     if(x.nota)c.appendChild(el('div','note',x.nota));
     r.appendChild(c);
     var o=el('div','pc-obj');o.appendChild(el('div',null,x.lucrare||'—'));
