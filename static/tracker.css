@@ -302,3 +302,5 @@ button.linkpill:hover{background:var(--accent);color:var(--accent-ink)}
 .ref-r{display:grid;grid-template-columns:22px minmax(0,1fr) 72px auto;gap:6px;align-items:center;width:100%}
 .ref-r .n{color:var(--muted);text-align:right}
 .ref-r input{width:100%;min-width:0;box-sizing:border-box;margin:0}
+/* rândurile soluționate au un buton în plus (Redepune): butoanele trec pe două rânduri, ca textul să aibă loc */
+@media (min-width:900px){.row.solved .actions{max-width:470px}}

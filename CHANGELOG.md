@@ -1,5 +1,10 @@
 # Noutăți eSurvey Dosare
 
+## 1.6.0 — redepunerea dosarelor respinse
+- La dosarele soluționate, butonul **Redepune** creează un dosar nou cu datele celui respins (client, UAT, obiect, adresă) și îi alocă următorul nr. CP și următorul nr. FOLDER. Numerele se văd înainte de confirmare.
+- Dosarul nou așteaptă numărul cererii la **Înregistrează** sau îl primește la importul din eTerra. Cel vechi trece la Finalizate, marcat **Respins**.
+- Pentru un dosar respins mutat deja la Finalizate, redepunerea e în **Vizualizare**.
+
 ## 1.5.1 — statistici pe stare
 - În **Statistici**, la Programare lucrări, apeși pe o stare (Active, De preluat, Restante, În lucru, În așteptare acte client, Urgente, Finalizate), iar sumele și graficele se calculează doar pentru lucrările ei. **Toate** revine la tot.
 
