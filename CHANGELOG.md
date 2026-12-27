@@ -1,5 +1,8 @@
 # Noutăți eSurvey Dosare
 
+## 1.5.1 — statistici pe stare
+- În **Statistici**, la Programare lucrări, apeși pe o stare (Active, De preluat, Restante, În lucru, În așteptare acte client, Urgente, Finalizate), iar sumele și graficele se calculează doar pentru lucrările ei. **Toate** revine la tot.
+
 ## 1.5.0 — Programare lucrări: statistici, bifa „Încasat integral” și ordinea listei
 - Butonul **Statistici**, pentru lucrările programate: câte sunt și în ce stare, valoarea, suma încasată și cea de încasat, plus grafice pe luni, tip, UAT și clienți. Anul e cel al primirii.
 - La lucrările finalizate care au un rest de plată, bifa **Încasat integral** arată că ai primit toată suma. Totalurile țin cont de ea. Lucrările finalizate înainte apar ca neîncasate până le bifezi.

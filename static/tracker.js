@@ -336,7 +336,7 @@
   document.getElementById('stats-btn').addEventListener('click',function(){statsOpen=!statsOpen;renderStats();});
 
   /* ---- Statistici la Programare lucrări (anul = data primirii) ---- */
-  var pStatsOpen=false,pStatsYear='';
+  var pStatsOpen=false,pStatsYear='',pStatsSt='';
   function renderPStats(){
     var box=document.getElementById('p-stats'),btn=document.getElementById('p-stats-btn');
     box.hidden=!pStatsOpen;btn.textContent=pStatsOpen?'Ascunde statisticile':'Statistici';btn.setAttribute('aria-expanded',pStatsOpen?'true':'false');
@@ -352,19 +352,28 @@
     var list=state.programari.filter(function(x){return !pStatsYear||py(x)===pStatsYear;});
     function n(f){return list.filter(f).length;}
     function kpis(rows,cls){var k=el('div','kpis'+(cls?' '+cls:''));rows.forEach(function(r){var t=el('div','kpi'+(r[2]?' '+r[2]:''));t.appendChild(el('b',null,String(r[1])));t.appendChild(el('span',null,r[0]));k.appendChild(t);});box.appendChild(k);}
-    var late=n(pLate),wait=n(pWaiting);
-    kpis([['Lucrări primite',list.length],['De preluat',n(function(x){return x.stare==='nou';})],['Restante',late,late?'late':''],['În lucru',n(function(x){return x.stare==='lucru'&&!pWaiting(x);})],['În așteptare acte client',wait],['Finalizate',n(function(x){return x.stare==='gata';})]]);
+    /* Cardurile sunt și filtre: numerele lor rămân pe tot anul ales, iar sumele și graficele arată doar starea apăsată. */
+    var ST=[['','Toate',function(){return true;}],['activ','Active',pActive],['nou','De preluat',function(x){return x.stare==='nou';}],['rest','Restante',pLate],
+      ['lucru','În lucru',function(x){return x.stare==='lucru'&&!pWaiting(x);}],['wait','În așteptare acte client',pWaiting],['urgent','Urgente',function(x){return pActive(x)&&x.prio==='urgenta';}],['gata','Finalizate',function(x){return x.stare==='gata';}]];
+    var cur=ST.filter(function(z){return z[0]===pStatsSt;})[0]||ST[0],kb=el('div','kpis filtre');
+    ST.forEach(function(z){var c=n(z[2]),t=el('button','kpi'+(z[0]==='rest'&&c?' late':''));t.type='button';t.setAttribute('aria-pressed',z===cur?'true':'false');
+      t.appendChild(el('b',null,String(c)));t.appendChild(el('span',null,z[1]));
+      t.onclick=function(){pStatsSt=z[0];renderPStats();var f=document.querySelector('#p-stats .filtre [aria-pressed="true"]');if(f)f.focus({preventScroll:true});};kb.appendChild(t);});
+    box.appendChild(kb);
+    if(cur[0])head.firstChild.textContent+=' · '+cur[1];
+    list=list.filter(cur[2]);
     var val=0,inc=0,act=0,fin=0,nf=0,np=0;
     list.forEach(function(x){var p=Number(x.pret)||0,r=pDue(x).rest;if(!x.pret){np++;inc+=Number(x.avans)||0;return;}
       val+=p;inc+=p-r;if(x.stare==='gata'){fin+=r;if(r>0)nf++;}else act+=r;});
-    kpis([['Valoarea lucrărilor',lei(val)],['Încasat',lei(inc)],['De încasat, lucrări nefinalizate',lei(act),act?'due':''],['De încasat, lucrări finalizate'+(nf?' ('+nf+')':''),lei(fin),fin?'late':'']],'bani');
+    var cA=['De încasat, lucrări nefinalizate',lei(act),act?'due':''],cF=['De încasat, lucrări finalizate'+(nf?' ('+nf+')':''),lei(fin),fin?'late':''];
+    kpis([['Valoarea lucrărilor',lei(val)],['Încasat',lei(inc)]].concat(cur[0]===''?[cA,cF]:cur[0]==='gata'?[cF]:[cA]),'bani');
     if(np)box.appendChild(el('div','sub',np===1?'O lucrare nu are preț trecut și nu intră în valoare.':np+' lucrări nu au preț trecut și nu intră în valoare.'));
     var ch=el('div','charts');
     if(pStatsYear){
       var LN=['ian','feb','mar','apr','mai','iun','iul','aug','sep','oct','nov','dec'],mc=[0,0,0,0,0,0,0,0,0,0,0,0];
       list.forEach(function(x){mc[+x.primit.slice(5,7)-1]++;});
       ch.appendChild(vbars('Lucrări primite pe luni, '+pStatsYear,mc.map(function(v,i){return [LN[i],v,LN[i]+' '+pStatsYear];}),null,'lucrări'));
-    }else ch.appendChild(vbars('Lucrări primite pe ani',yl.map(function(y){return [y,state.programari.filter(function(x){return py(x)===y;}).length,y];}),null,'lucrări'));
+    }else ch.appendChild(vbars('Lucrări primite pe ani',yl.map(function(y){return [y,list.filter(function(x){return py(x)===y;}).length,y];}),null,'lucrări'));
     ch.appendChild(hbars('Pe tip de lucrare',countBy(list,function(x){return x.lucrare;}),8));
     ch.appendChild(hbars('Pe UAT',countBy(list,function(x){return x.uat;}),8));
     ch.appendChild(hbars('Clienți cu cele mai multe lucrări',countBy(list,function(x){return x.client;}),10));
