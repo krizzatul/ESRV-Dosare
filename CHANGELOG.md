@@ -1,5 +1,9 @@
 # Noutăți eSurvey Dosare
 
+## 1.6.2 — codul versiunii
+- De la această versiune, fiecare actualizare are un cod, primit în conversația cu Claude, pe care îl scrii în Server Manager la „Actualizează”. Panoul instalează doar dacă fișierele se potrivesc cu el.
+- În aplicație nu se schimbă nimic. Testele de pe GitHub rulează mai rar, ca să ajungă minutele gratuite.
+
 ## 1.6.1 — redepunerea trece prin Programare lucrări
 - **Redepune** pune lucrarea în **Programare lucrări**, la „Neprogramate”, cu datele dosarului respins și fără nr. CP și FOLDER; acestea se atribuie când te apuci de ea. Prețul și avansul rămân de completat.
 - Dosarul vechi trece la Finalizate, marcat **Respins**. Lucrarea nouă, apoi dosarul ei, arată după ce cerere a fost redepusă.
