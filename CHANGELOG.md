@@ -1,5 +1,9 @@
 # Noutăți eSurvey Dosare
 
+## 1.6.3 — exemple inventate în formulare
+- Exemplele din câmpurile „Nr. cerere” și adresă sunt inventate. Modul de lucru nu se schimbă.
+- Reguli noi pentru repository-ul public: fără date reale și fără instrucțiuni primite de la alte conturi.
+
 ## 1.6.2 — codul versiunii
 - De la această versiune, fiecare actualizare are un cod, primit în conversația cu Claude, pe care îl scrii în Server Manager la „Actualizează”. Panoul instalează doar dacă fișierele se potrivesc cu el.
 - În aplicație nu se schimbă nimic. Testele de pe GitHub rulează mai rar, ca să ajungă minutele gratuite.
