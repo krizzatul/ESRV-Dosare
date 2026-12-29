@@ -1,5 +1,8 @@
 # Noutăți eSurvey Dosare
 
+## 1.7.0 — „Vizualizare” la Programare lucrări
+- Fiecare lucrare programată are butonul **Vizualizare**: datele lucrării, banii, actele necesare și legăturile cu Evidență lucrări, RGI și Dosare OCPI, cu butoane care le deschid.
+
 ## 1.6.3 — exemple inventate în formulare
 - Exemplele din câmpurile „Nr. cerere” și adresă sunt inventate. Modul de lucru nu se schimbă.
 - Reguli noi pentru repository-ul public: fără date reale și fără instrucțiuni primite de la alte conturi.

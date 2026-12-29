@@ -280,7 +280,7 @@ a.linkpill:hover{background:var(--accent);color:var(--accent-ink)}
 .rdet .oth{display:grid;gap:0;border:1px solid var(--line);border-radius:6px;overflow:hidden;max-height:260px;overflow-y:auto}
 .rdet .othrow{display:grid;grid-template-columns:70px minmax(0,1fr) auto;gap:10px;align-items:baseline;text-align:left;border:0;border-top:1px solid var(--line);border-radius:0;background:none;padding:6px 10px;font-size:.84rem}
 .rdet .othrow:first-child{border-top:0}.rdet .othrow:hover{background:var(--bg)}
-.rdet .k{color:var(--muted)}.rdet .v{overflow-wrap:anywhere}
+.rdet .k{color:var(--muted)}.rdet .v{overflow-wrap:anywhere;white-space:pre-line}.rdet .eyebrow:not(:first-child){margin-top:8px}
 @media (max-width:760px){.rdet .kv{grid-template-columns:1fr;gap:0}}
 button.linkpill{display:inline-block;margin-top:4px;padding:1px 8px;border-radius:999px;border:1px solid var(--accent);background:var(--accent-soft);color:var(--accent);font-size:.75rem;font-weight:600;font-family:var(--font-data);cursor:pointer}
 button.linkpill:hover{background:var(--accent);color:var(--accent-ink)}

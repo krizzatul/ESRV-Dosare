@@ -810,6 +810,47 @@ function strip(x){return String(x==null?'':x).normalize('NFD').replace(/[̀-ͯ]/
     if(saving||!canSave)sv.disabled=true;
     f.appendChild(bs);w.appendChild(f);return w;
   }
+  /* „Vizualizare” la o lucrare programată: toate datele ei și legăturile cu Evidență lucrări, RGI și Dosare OCPI. */
+  var pView=null;
+  function pDetail(x){
+    var box=el('div','rdet'),k=strip(x.client),et=x.ocpi==='etape';
+    function kv(parent,l,v){if(v==null||v==='')return;var q=el('div','kv');q.appendChild(el('span','k',l));q.appendChild(el('span','v',String(v)));parent.appendChild(q);}
+    function go(l,fn){var b=el('button','linkpill',l);b.type='button';b.onclick=fn;return b;}
+    function dst(d){return dRespins(d)?'respins':d.stare==='final'?'finalizat':d.stare==='solutionat'?'soluționat':'termen '+(d.termen?fmt(d.termen):'—');}
+    function goDos(d){pView=null;query=String(d.nr||d.client||'').toLowerCase();document.getElementById('q').value=d.nr||d.client||'';filter='toate';dView=d.id;dOthOpen=null;limit=50;setTab('dosare',true);render();window.scrollTo(0,0);}
+    var c1=el('div','rcol');c1.appendChild(el('div','eyebrow','Lucrare'));
+    kv(c1,'Client',x.client);kv(c1,'Telefon',x.tel);kv(c1,'Județ / UAT',[x.judet,x.uat,x.localitate&&x.localitate!==x.uat?x.localitate:''].filter(Boolean).join(' · '));kv(c1,'Adresă',x.adresa);
+    kv(c1,'Lucrare',x.lucrare);kv(c1,'Depunere la OCPI',x.ocpi==='nu'?'Nu':et?'Da, în 2 etape':'Da');kv(c1,'Prioritate',P_PRIO[x.prio]||'Normală');
+    kv(c1,'Stare',x.stare==='lucru'&&et?['','Etapa 1/2 · Măsurători','În așteptare acte client','Etapa 2/2 · Documentație OCPI'][x.etapa||1]:x.stare==='gata'&&x.dosarId?'Trimisă la dosare':P_STARE[x.stare]);
+    kv(c1,'Primită',x.primit?fmt(x.primit):'');kv(c1,'Începere',x.start?fmt(x.start)+(pLate(x)?' · restantă':''):'neprogramată');
+    if(et){kv(c1,'Etapa 1 gata',x.e1La?fmt(x.e1La):'');kv(c1,'Acte primite',x.e2La?fmt(x.e2La):'');}
+    if(x.stare==='gata')kv(c1,'Finalizată',x.gataLa?fmt(x.gataLa):'');
+    kv(c1,'Notă',x.nota);
+    var need=((x.acte&&x.acte.need)||[]).map(function(n){return ACTE[n-1]&&ACTE[n-1][1];}).filter(Boolean);
+    if(need.length)kv(c1,'Acte necesare',need.map(function(t){return '• '+t;}).join('\n'));
+    box.appendChild(c1);
+    var c2=el('div','rcol');c2.appendChild(el('div','eyebrow','Bani'));
+    var pr=Number(x.pret)||0,av=Number(x.avans)||0;
+    if(et){kv(c2,'Etapa 1',x.pret1?lei(Number(x.pret1)):'');kv(c2,'Etapa 2',x.pret3?lei(Number(x.pret3)):'');}
+    kv(c2,'Preț',x.pret?lei(pr):'netrecut');kv(c2,'Avans',av?lei(av):'');
+    if(x.pret)kv(c2,'Rest',x.incasat?'încasat integral':pr>av?lei(pr-av):'achitat integral');
+    if(x.ocpi!=='nu')kv(c2,'Taxe OCPI',(x.taxeOk?'achitate':'neachitate')+(et&&x.taxe==='incluse'?' · incluse în preț':''));
+    c2.appendChild(el('div','eyebrow','Legături'));var n=0;
+    var cp=x.cpId?state.cp.filter(function(c){return c.id===x.cpId;})[0]:state.cp.filter(function(c){return c.progId===x.id;})[0];
+    if(cp){n++;kv(c2,'Evidență lucrări','FOLDER '+cp.reg+'/'+cp.an+(cp.cp?' · CP '+cp.cp:' · fără CP')+(cp.adresa?' · '+cp.adresa:''));c2.appendChild(go('Deschide în Evidență lucrări',function(){pView=null;regGoCp(cp);}));}
+    var rr=cp&&state.registru.filter(function(z){return z.cpId===cp.id;})[0],rn=false;
+    if(!rr&&k){rr=state.registru.filter(function(z){return strip(z.dest)===k;}).sort(function(a,b){return b.nr-a.nr;})[0];rn=!!rr;}
+    if(rr){n++;kv(c2,'RGI','nr. '+rr.nr+' · '+(rr.tip||'')+' · '+fmt(rr.data)+(rn?' (după nume)':''));c2.appendChild(go('Deschide în RGI',function(){pView=null;regYear='';regTip='';regQuery=String(rr.nr);document.getElementById('reg-q').value=String(rr.nr);regFresh=rr.id;regView=rr.id;setTab('reg',true);render();window.scrollTo(0,0);}));}
+    var ds=dById(x.dosarId),old=dById(x.redepusDin);
+    if(ds){n++;kv(c2,'Dosar OCPI',(ds.nr?'nr. '+ds.nr:'încă fără număr')+' · '+ds.obiect+' · '+dst(ds));c2.appendChild(go('Deschide dosarul',function(){goDos(ds);}));}
+    if(old){n++;kv(c2,'Redepunere după','nr. '+old.nr+' din '+fmt(old.data)+', respins');c2.appendChild(go('Deschide dosarul respins',function(){goDos(old);}));}
+    var od=k?state.dosare.filter(function(d){return d!==ds&&d!==old&&!isExtr(d)&&strip(d.client)===k;}).sort(function(a,b){return a.data<b.data?1:-1;}):[];
+    if(od.length){n++;kv(c2,'Alte dosare (după nume)',od.slice(0,5).map(function(d){return (d.nr?'nr. '+d.nr:'fără număr')+' · '+d.obiect+' · '+d.uat+' · '+dst(d);}).join('\n')+(od.length>5?'\n… încă '+(od.length-5):''));}
+    var op=k?state.programari.filter(function(y){return y!==x&&strip(y.client)===k;}):[];
+    if(op.length){n++;kv(c2,'Alte lucrări ale clientului',op.slice(0,5).map(progLine).join('\n')+(op.length>5?'\n… încă '+(op.length-5):''));}
+    if(!n)c2.appendChild(el('div','sub','Nicio legătură cu Evidență lucrări, RGI sau Dosare OCPI.'));
+    box.appendChild(c2);return box;
+  }
   function pActions(x){
     var a=el('div','actions');
     function btn(t,cls,fn){var b=el('button',cls,t);b.type='button';b.onclick=fn;a.appendChild(b);}
@@ -837,6 +878,7 @@ function strip(x){return String(x==null?'':x).normalize('NFD').replace(/[̀-ͯ]/
       btn('Șterge',null,function(){pConfirm=x.id;renderProg();});
     }
     if(saving||!canSave)Array.prototype.forEach.call(a.querySelectorAll('button'),function(b){b.disabled=true;});
+    if(pConfirm!==x.id){var vz=el('button',pView===x.id?'primary':null,'Vizualizare');vz.type='button';vz.setAttribute('aria-expanded',pView===x.id?'true':'false');vz.onclick=function(){pView=pView===x.id?null:x.id;renderProg();};a.insertBefore(vz,a.firstChild);}
     return a;
   }
   function pRow(x){
@@ -861,6 +903,7 @@ function strip(x){return String(x==null?'':x).normalize('NFD').replace(/[̀-ͯ]/
     var bani=pMoney(x);if(bani)o.appendChild(bani);
     r.appendChild(o);
     r.appendChild(pActions(x));
+    if(pView===x.id)r.appendChild(pDetail(x));
     if(acteOpen===x.id&&acteDraft)r.appendChild(actePanel(x));
     return r;
   }
